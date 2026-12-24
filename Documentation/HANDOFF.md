@@ -3,16 +3,17 @@
 **Authoritative for:** the last assignment's delivery-time snapshot. Replace this file on each assignment.
 
 ## 1. Assignment
-Erratic counter-lean target at low "max lean angle" settings in the F5 panel.
+Integrate a supplied 3D rider model as a visual-only replacement for the primitive rider.
 
 ## 2. Status
-Fixed in `rider_steering_pose.gd`: the posture divided lean by the max-lean setting. One test added.
+Done on local branch `rider-mesh-visual` (from `master` a85521e): `rider.glb`, `rider_mesh_visual.gd`, `U` toggle in `motorcycle_test.gd`. Physics untouched.
 
 ## 3. Verification
-See the delivery manifest. UNVERIFIED: the suite beyond the rider and wireframe files, scene runs, appearance on a display.
+VERIFIED: suite 757 passed / 31 failed, same failures as before the change; identical physics state hash with and without the mesh; screenshots under Xvfb.
+UNVERIFIED: real display or GPU, frame rate on target hardware, crash and released-grip poses.
 
 ## 4. Open
-Full lock with a 45 degree limit at 5 to 8 m/s falls (also on the original upload, not investigated).
+31 pre-existing test failures; `test_tire_patch_sampler.gd` does not parse. Four rider files had CRLF-only differences in the upload and were left alone. Model licence unverified.
 
 ## 5. Next action
-User: try 5 degrees in the F5 panel.
+User: run the scene, press `U`, judge proportions and hand placement.

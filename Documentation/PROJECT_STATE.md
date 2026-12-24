@@ -27,6 +27,7 @@ Since M2.5.2 the four structural bodies (chassis, steering assembly, fork slider
 
 ## Capabilities
 
+- Skinned rider mesh following the physical rider (visual only); `U` cycles model / primitives / overlay / side by side. Checked headless and under Xvfb (software OpenGL) over 6 s of scripted input: physics state identical with and without the mesh, no non-finite bone poses. Not checked on a real display or GPU.
 - The rider balances and steers the motorcycle by moving (`RiderSteeringPose`); the controls apply no steering motor or torque. Measured only on the prototype on flat ground, 6 to 40 m/s, up to the 20 degree command: about 5 degrees of lean overshoot at 30-40 m/s. The rider posture follows measured and predicted acceleration and lean continuously, including with no input. Grip peaks before the speed scaling, against the previous posture: hard braking 179 -> 194 N, soft braking 100 -> 108 N, 6 m/s turn 160 -> 166 N (all worse). Engine braking gives only a small posture change (about 0.6 degrees of pelvis pitch). The braking posture scales with speed and reaches full effect at 6 m/s^2 of deceleration (which also reduces the engine-braking response further). Measured against the previous posture: hard-braking grip peak 229 -> 179 N; soft braking 99 -> 105 N (worse); commanded turn at 6 m/s 132 -> 160 N (worse). Not tested: whether counter-leaning improves low-speed balance, wheelie reduction, elbow clearance, airborne, braking or hard acceleration in a lean, ramps. No visual inspection; allocation-free behaviour checked by reading only. Gains are untuned estimates.
 - Speed tuck and larger low-speed counter-lean: measured on flat ground, full command holds about 25 to 28 degrees of lean at 6 to 10 m/s (previously about 20). Around 4 m/s the bike still does not recover upright after a full turn (also true before). Not visually inspected. Earlier grip-peak figures predate this.
 - Debug view of the rider target-pose skeleton against the physical one (`O` under `F3`). Not visually inspected.
@@ -69,6 +70,8 @@ Since M2.5.2 the four structural bodies (chassis, steering assembly, fork slider
 Capabilities above were checked against the source tree (module files and symbols exist). Behavioural correctness rests on the test results below.
 
 ## Latest verification results
+
+**Rider mesh visual:** Godot 4.7 headless, one test file per process: 757 passed, 31 failed, the same failing names before and after; `test_tire_patch_sampler.gd` does not parse and is not counted.
 
 **Gravito-inertial rider posture:** Godot 4.7 headless, one test file per process: 755 passed, 25 failed (with the target-pose debug view); the code before the posture change gives 750 passed, 25 failed with the same failing names. `test_tire_patch_sampler.gd` produced no summary in either run and is not counted. The three scenes start without script errors.
 - VERIFIED (M3 elbow force-application correction; Godot 4.7.2-stable, headless, one CPU; local run, files one by one): 47 of 48 test files, 762 tests, 27 failed. Same uploaded tree before the change: 26 failed. The one new failure is `test_rider_muscle_actuator.gd::test_a4_...`, which asserts the removed endpoint forces. `test_tire_patch_sampler.gd` does not parse.
@@ -128,6 +131,8 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
+
+- Rider mesh: torso stretched by about half to reach the physical segment lengths; fixed finger curl; fingers and helmet may intersect the bike; the model's licence and likeness rights are unverified (check before distributing).
 
 ### Solver and joints
 - **Frozen Jacobian per step (fast rotation).** Row Jacobians are linearized once per step. Joint error grows with spin: ~`r·sin(φ)·(|ω|dt)²/2`

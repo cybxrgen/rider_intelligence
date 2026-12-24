@@ -55,6 +55,9 @@ const SceneEditor = preload("res://Scenes/scene_editor.gd")
 const RangeBar = preload("res://Scenes/Ui/range_bar.gd")
 const RiderBuilder = preload("res://Simulation/Rider/rider_builder.gd")
 const RiderSpec = preload("res://Simulation/Rider/rider_spec.gd")
+const RiderMeshVisual = preload("res://Simulation/Presentation/rider_mesh_visual.gd")
+## [U] rider presentation: model only, primitives only, both overlaid, both side by side.
+const RIDER_VIEWS: Array = ["model", "primitives", "overlay", "side by side"]
 const MODEL_DIR: String = "res://Assets/Models/YamahaR1/"
 ## Cap on fixed steps per rendered frame (scene only; SimConfig default stays 10). 2 steps = real time at 60 fps (2 x 1/120 s). When a step costs more
 ## than the machine can afford, the frame costs at most this many steps and the simulation runs in slow motion (the excess time is dropped,
@@ -218,6 +221,11 @@ var _pid_sliders: Dictionary = {}
 var _pid_labels: Dictionary = {}
 
 
+var rider_view: int = 0
+var rider_mesh = null  # RiderMeshVisual, null when there is no rider or the model cannot be loaded
+var _rider_proxies: Array = []
+
+
 func _ready() -> void:
 	add_child(renderer)
 	add_child(debug_overlay)
@@ -241,7 +249,7 @@ func _ready() -> void:
 	_label.position = Vector2(12, 8)
 	layer.add_child(_label)
 	_hint.position = Vector2(12, 8)
-	_hint.text = "[1] left elbow muscle  [2] right elbow muscle  [M] actuator view  [F3] debug info  [F4] wheel calibration  [F5] customize  [F2] scene editor"
+	_hint.text = "[1] left elbow muscle  [2] right elbow muscle  [M] actuator view  [U] rider model / primitives / overlay / side by side  [F3] debug info  [F4] wheel calibration  [F5] customize  [F2] scene editor"
 	layer.add_child(_hint)
 	_build_calibration_panel(layer)
 	_build_customization_panel(layer)
@@ -318,6 +326,10 @@ func _build_scenario() -> void:
 
 ## Rider presentation (primitive meshes in each segment frame, +Y along the segment) and a one-line status. Presentation only.
 func _add_rider_visuals() -> void:
+	if rider_mesh != null:
+		rider_mesh.queue_free()
+		rider_mesh = null
+	_rider_proxies.clear()
 	if rider == null:
 		return
 	var clothes: Color = Color(0.15, 0.15, 0.18)
@@ -344,6 +356,22 @@ func _add_rider_visuals() -> void:
 		if body_name == "torso":
 			color = Color(0.6, 0.1, 0.1)
 		renderer.add_mesh(rider.bodies[body_name], mesh, color)
+		_rider_proxies.append(renderer.proxies.back())
+	var visual = RiderMeshVisual.new()
+	add_child(visual)
+	if visual.setup(rider):
+		rider_mesh = visual
+	else:
+		visual.queue_free()
+	_apply_rider_view()
+
+
+func _apply_rider_view() -> void:
+	for proxy in _rider_proxies:
+		proxy.visible = rider_mesh == null or rider_view != 0
+	if rider_mesh != null:
+		rider_mesh.visible = rider_view != 1
+		rider_mesh.update_view(1.0)
 
 
 func _rider_report() -> String:
@@ -375,6 +403,9 @@ func _process(delta: float) -> void:
 		world.advance(delta)
 	var alpha: float = world.interpolation_alpha() if not paused else 1.0
 	renderer.render(alpha)
+	if rider_mesh != null:
+		rider_mesh.offset = _pose(assembly.chassis, alpha).basis.x * 1.2 if rider_view == 3 else Vector3.ZERO
+		rider_mesh.update_view(alpha)
 	if _customization_panel.visible:
 		_update_pid_telemetry()
 	debug_overlay.update_overlay(alpha)
@@ -573,6 +604,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				actuator_view.set_shown(not actuator_view.shown)
 			KEY_R:
 				_build_scenario()
+			KEY_U:
+				rider_view = (rider_view + 1) % RIDER_VIEWS.size()
+				_apply_rider_view()
 			KEY_H:
 				if rider != null:
 					rider.release_grips()
