@@ -1,0 +1,237 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+rider_muscle_profile: fixed timestep 1/120 s (budget 8.33 ms per step); Godot 4.7.2-stable (official)
+
+[1] elbow_r.apply(dt) alone (no solver; 400 warm-up calls, 30 batches of 100 calls; a +0.3 rad target is set so both do real work):
+    joint PD         mean 2.4 us, median 2.4 us, p95 2.8 us per call
+    muscle pair      mean 10.5 us, median 10.4 us, p95 11.2 us per call
+    muscle - PD: median +8.0 us per fixed step (0.10 % of the 8333 us budget)
+[2] CONTROLLED step cost: 40 recorded states (steps 60 to 180 of the PD world, +0.3 rad elbow command), the SAME states restored into the PD world and the muscle world;
+    22 bodies, 107 constraints, dt = 1/120 s, solver_iterations = 10, identical collision configuration; 160 timed attempts per arm, 30 warm-up pairs discarded, on/off order alternated.
+    completed pairs 160; failed attempts: 0 aborted by a numerical fault, 0 refused by preflight; 0 pairs dropped; 0 trajectory steps failed. Failed attempts are excluded from ALL statistics.
+    us per step                 PD median       PD p95 muscle median   muscle p95
+    controller                         64          108           93          147
+    constraint_prepare               1033         1480         1037         1383
+    solve_physical                   2192         2922         2165         3150
+    solve_split                      1075         1468         1065         1604
+    integrate_velocities               95          170           93          147
+    integrate_positions                33           55           33           51
+    preflight                         491          687          494          757
+    TOTAL fixed step                 5239         7310         5233         7308
+    paired muscle - PD per sample: median -13 us, p95 +1024 us (-0.2 % of the PD median); whole-controller phase 64 us (PD) -> 93 us (muscle): +29 us
+
+[3] TRACKING, identical commands, both worlds from the build pose, 288 steps (2.4 s): hold, +0.3 rad at 0.4 s (0.4 s transition), -0.2 rad at 1.4 s:
+    joint PD    numerical faults: none; steps 48..288: tracking error rms 0.261 rad, peak 0.544 rad, last 0.333 rad; 63% of the commanded +0.3 rad change reached in not reached s; peak angle above the +0.3 target 0.267 rad (the load flexes the arm past the target); elbow range -0.00..0.57
+                (free motorcycle: see [3a]/[3b] for when it topples)  saturated on 0 of 240 steps (0.0 %); chatter mean |d rate| 0.65 rad/s per step; other joints worst error 0.629 rad; hands gripping 2
+    muscle pair numerical faults: none; steps 48..288: tracking error rms 0.280 rad, peak 1.108 rad, last 0.082 rad; 63% of the commanded +0.3 rad change reached in not reached s; peak angle above the +0.3 target 0.179 rad (the load flexes the arm past the target); elbow range -1.31..0.48
+                (free motorcycle: see [3a]/[3b] for when it topples)  saturated on 45 of 240 steps (18.8 %); chatter mean |d rate| 0.97 rad/s per step; other joints worst error 0.473 rad; hands gripping 2
+                muscle tension peak 1119 N, median 466 N, mean 507 N; activation flexor peak 1.00 mean 0.19, extensor peak 1.00 mean 0.44; generalized torque peak 38.0 N m (limit 45); geometry faults 0 / 0
+    The muscle pair is not required to reproduce the PD response: the PD actuator's inertia clamp holds its effective elbow gains below the configured ones, the muscle pair runs kp = 150 (existing) and kd = 2 (0.25 x the existing 8).
+
+[3a] COUPLING, HELD motorcycle, muscle against PD from the build pose, 2.4 s per run, elbow_r command at 0.4 s. Errors in rad as PD / muscle; sat and lim = steps of 288.
+  target +0.0: faults '' / '', grips 2 / 2, feet 2 / 2, final roll 0.0 / 0.0 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.070/0.061   0.093/0.082   0.105/0.090     0/0       0/0  
+    neck        0.098/0.092   0.181/0.160   0.205/0.178     0/0       0/0  
+    shoulder_r  0.088/0.137   0.155/0.227   0.191/0.258     0/0       0/0  
+    elbow_r     0.272/0.171   0.384/0.274   0.414/0.304     0/22      0/0  
+    wrist_r     0.561/0.719   0.805/0.809   0.813/0.816     0/0       0/0  
+    hip_r       0.070/0.044   0.116/0.080   0.126/0.089     0/0       0/0  
+    knee_r      0.008/0.009   0.011/0.012   0.012/0.013     0/0       0/0  
+    ankle_r     0.045/0.058   0.055/0.077   0.095/0.095     0/0       0/0  
+    shoulder_l  0.089/0.063   0.156/0.106   0.192/0.125     0/0       0/0  
+    elbow_l     0.272/0.233   0.384/0.324   0.414/0.344     0/0       0/0  
+    wrist_l     0.560/0.428   0.805/0.773   0.813/0.808     0/0       0/0  
+    hip_l       0.070/0.052   0.115/0.088   0.125/0.095     0/0       0/0  
+    knee_l      0.008/0.006   0.011/0.009   0.012/0.010     0/0       0/0  
+    ankle_l     0.045/0.040   0.056/0.052   0.096/0.096     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -      0.00000 | 0.00000    
+      extensor_n                             -   1092.13162 | 1042.46720 
+      force_n                                -   1092.13162 | 1042.46720 
+      flexor_nm                              -      0.00000 | 0.00000    
+      extensor_nm                            -     36.83719 | 35.39270   
+      net_nm            28.88062 | 26.58961        36.83719 | 35.39270   
+      anchor_m           0.00006 | 0.00004          0.00011 | 0.00008    
+      axis_rad           0.00047 | 0.00029          0.00186 | 0.00090    
+      anchor_speed       0.00454 | 0.00340          0.01064 | 0.00631    
+      anchor_ns          0.95293 | 0.87505          9.94399 | 9.58895    
+      axis_nms           0.09379 | 0.06628          0.13916 | 0.10172    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+  target +0.3: faults '' / '', grips 2 / 2, feet 2 / 2, final roll 0.0 / 0.0 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.080/0.073   0.104/0.090   0.107/0.094     0/0       0/0  
+    neck        0.107/0.105   0.181/0.178   0.205/0.200     0/0       0/0  
+    shoulder_r  0.133/0.125   0.202/0.197   0.212/0.258     0/0       0/0  
+    elbow_r     0.171/0.117   0.384/0.274   0.414/0.304     0/22      0/0  
+    wrist_r     0.416/0.537   0.805/0.806   0.813/0.813     0/0       0/0  
+    hip_r       0.101/0.080   0.141/0.132   0.149/0.142     0/0       0/0  
+    knee_r      0.010/0.012   0.012/0.016   0.014/0.016     0/0       0/0  
+    ankle_r     0.043/0.051   0.060/0.074   0.095/0.095     0/0       0/0  
+    shoulder_l  0.132/0.112   0.191/0.200   0.221/0.248     0/0       0/0  
+    elbow_l     0.306/0.302   0.414/0.410   0.432/0.444     0/0       0/0  
+    wrist_l     0.679/0.642   0.810/0.807   0.813/0.814     0/0       0/0  
+    hip_l       0.079/0.071   0.121/0.107   0.125/0.111     0/0       0/0  
+    knee_l      0.012/0.014   0.016/0.023   0.020/0.027     0/0       0/0  
+    ankle_l     0.076/0.066   0.104/0.119   0.106/0.138     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -     71.59485 | 46.17146   
+      extensor_n                             -   1092.13162 | 1023.40449 
+      force_n                                -   1092.13162 | 1023.40449 
+      flexor_nm                              -      4.32362 | 2.91713    
+      extensor_nm                            -     36.83719 | 34.09733   
+      net_nm            28.88062 | 26.58961        36.83719 | 34.09733   
+      anchor_m           0.00009 | 0.00006          0.00011 | 0.00008    
+      axis_rad           0.00073 | 0.00034          0.00186 | 0.00058    
+      anchor_speed       0.00905 | 0.00454          0.01057 | 0.00513    
+      anchor_ns          0.95293 | 0.87505          9.94399 | 9.38121    
+      axis_nms           0.13104 | 0.09371          0.13916 | 0.08530    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+  target -0.3: faults '' / '', grips 2 / 2, feet 2 / 2, final roll 0.0 / 0.0 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.061/0.062   0.093/0.082   0.105/0.090     0/0       0/0  
+    neck        0.091/0.085   0.181/0.160   0.205/0.178     0/0       0/0  
+    shoulder_r  0.058/0.237   0.155/0.320   0.191/0.344     0/0       0/0  
+    elbow_r     0.383/0.213   0.461/0.282   0.470/0.304     0/22      0/0  
+    wrist_r     0.735/0.775   0.809/0.805   0.813/0.813     0/0       0/0  
+    hip_r       0.047/0.035   0.116/0.080   0.126/0.089     0/0       0/0  
+    knee_r      0.008/0.007   0.011/0.012   0.012/0.013     0/0       0/0  
+    ankle_r     0.057/0.058   0.073/0.086   0.095/0.095     0/0       0/0  
+    shoulder_l  0.068/0.053   0.156/0.106   0.192/0.125     0/0       0/0  
+    elbow_l     0.226/0.173   0.384/0.324   0.414/0.344     0/0       0/0  
+    wrist_l     0.374/0.303   0.805/0.773   0.813/0.808     0/0       0/0  
+    hip_l       0.051/0.036   0.115/0.088   0.125/0.095     0/0       0/0  
+    knee_l      0.006/0.006   0.011/0.009   0.012/0.010     0/0       0/0  
+    ankle_l     0.043/0.072   0.056/0.102   0.096/0.118     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -      0.00000 | 0.00000    
+      extensor_n                             -   1092.13162 | 1040.25979 
+      force_n                                -   1092.13162 | 1040.25979 
+      flexor_nm                              -      0.00000 | 0.00000    
+      extensor_nm                            -     42.48098 | 39.50072   
+      net_nm            32.64403 | 31.93354        42.48098 | 39.50072   
+      anchor_m           0.00006 | 0.00004          0.00012 | 0.00008    
+      axis_rad           0.00088 | 0.00061          0.00259 | 0.00162    
+      anchor_speed       0.00454 | 0.00376          0.01322 | 0.00577    
+      anchor_ns          1.23705 | 1.21122         10.03085 | 9.79530    
+      axis_nms           0.09379 | 0.06515          0.13916 | 0.11876    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+
+[3b] COUPLING, FREE motorcycle, muscle against PD from the build pose, 2.4 s per run, elbow_r command at 0.4 s. Errors in rad as PD / muscle; sat and lim = steps of 288.
+  target +0.0: faults '' / '', grips 2 / 2, feet 2 / 2, final roll -3.3 / 61.9 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.082/0.076   0.142/0.128   0.200/0.188     0/0       0/0  
+    neck        0.114/0.170   0.257/0.353   0.329/0.601     0/8       0/0  
+    shoulder_r  0.132/0.207   0.330/0.317   0.403/0.345     0/0       0/0  
+    elbow_r     0.263/0.276   0.467/0.598   0.544/1.076     0/59      0/0  
+    wrist_r     0.515/0.553   0.811/0.811   0.818/0.814     0/0       0/0  
+    hip_r       0.078/0.099   0.155/0.185   0.203/0.287     0/0       0/0  
+    knee_r      0.005/0.074   0.012/0.229   0.014/0.291     0/0       0/0  
+    ankle_r     0.050/0.177   0.090/0.448   0.253/0.541     0/0       0/0  
+    shoulder_l  0.134/0.293   0.326/0.584   0.398/1.019     0/1       0/0  
+    elbow_l     0.259/0.215   0.467/0.401   0.547/0.479     0/0       0/0  
+    wrist_l     0.518/0.541   0.810/0.808   0.816/0.827     0/0       0/0  
+    hip_l       0.079/0.133   0.156/0.301   0.204/0.367     0/0       0/0  
+    knee_l      0.005/0.066   0.011/0.203   0.013/0.269     0/0       0/0  
+    ankle_l     0.052/0.227   0.094/0.570   0.256/0.609     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -    831.74673 | 447.65381  
+      extensor_n                             -   1118.75133 | 1068.18755 
+      force_n                                -   1118.75133 | 1068.18755 
+      flexor_nm                              -     41.79521 | 30.14113   
+      extensor_nm                            -     36.79403 | 31.96238   
+      net_nm            38.00484 | 32.54942        40.53689 | 35.79049   
+      anchor_m           0.00024 | 0.00017          0.00360 | 0.00187    
+      axis_rad           0.00201 | 0.00101          0.01005 | 0.00413    
+      anchor_speed       0.02006 | 0.01109          0.27437 | 0.09839    
+      anchor_ns          1.41788 | 1.06021         10.14710 | 9.65553    
+      axis_nms           0.24627 | 0.14135          0.20983 | 0.11149    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+  target +0.3: faults '' / '', grips 2 / 2, feet 2 / 2, final roll -4.0 / 54.8 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.090/0.082   0.142/0.128   0.200/0.188     0/0       0/0  
+    neck        0.117/0.169   0.254/0.335   0.329/0.598     0/8       0/0  
+    shoulder_r  0.129/0.189   0.330/0.295   0.403/0.368     0/0       0/0  
+    elbow_r     0.206/0.323   0.467/0.771   0.544/1.347     0/61      0/0  
+    wrist_r     0.381/0.474   0.810/0.808   0.818/0.814     0/0       0/0  
+    hip_r       0.100/0.114   0.157/0.202   0.203/0.306     0/0       0/0  
+    knee_r      0.005/0.074   0.012/0.219   0.014/0.310     0/0       0/0  
+    ankle_r     0.044/0.177   0.090/0.471   0.253/0.561     0/0       0/0  
+    shoulder_l  0.205/0.284   0.340/0.500   0.398/0.961     0/2       0/0  
+    elbow_l     0.253/0.233   0.467/0.401   0.547/0.479     0/0       0/0  
+    wrist_l     0.599/0.607   0.811/0.810   0.816/0.827     0/0       0/0  
+    hip_l       0.090/0.126   0.156/0.292   0.204/0.356     0/0       0/0  
+    knee_l      0.008/0.071   0.013/0.216   0.013/0.289     0/0       0/0  
+    ankle_l     0.061/0.213   0.094/0.571   0.256/0.616     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -    804.45835 | 606.19456  
+      extensor_n                             -   1118.75133 | 1068.18755 
+      force_n                                -   1118.75133 | 1068.18755 
+      flexor_nm                              -     45.01051 | 39.96468   
+      extensor_nm                            -     36.79403 | 31.96238   
+      net_nm            37.97017 | 32.54942        43.83977 | 38.81526   
+      anchor_m           0.00024 | 0.00016          0.00309 | 0.00157    
+      axis_rad           0.00201 | 0.00106          0.00938 | 0.00393    
+      anchor_speed       0.02006 | 0.00961          0.24127 | 0.09428    
+      anchor_ns          1.41775 | 1.05197         10.14710 | 9.65553    
+      axis_nms           0.24628 | 0.14135          0.17244 | 0.11040    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+  target -0.3: faults '' / '', grips 2 / 2, feet 2 / 2, final roll -6.7 / 64.3 deg
+    joint       rms           p95           peak          sat       lim      
+    lumbar      0.076/0.077   0.142/0.128   0.200/0.188     0/0       0/0  
+    neck        0.111/0.166   0.259/0.338   0.329/0.600     0/7       0/0  
+    shoulder_r  0.129/0.240   0.330/0.349   0.403/0.439     0/0       0/0  
+    elbow_r     0.345/0.246   0.501/0.478   0.544/0.857     0/59      0/0  
+    wrist_r     0.660/0.634   0.814/0.809   0.818/0.814     0/0       0/0  
+    hip_r       0.063/0.092   0.155/0.178   0.203/0.278     0/0       0/0  
+    knee_r      0.005/0.075   0.012/0.233   0.014/0.293     0/0       0/0  
+    ankle_r     0.054/0.182   0.090/0.449   0.253/0.520     0/0       0/0  
+    shoulder_l  0.110/0.309   0.326/0.568   0.398/0.979     0/2       0/0  
+    elbow_l     0.243/0.207   0.467/0.401   0.547/0.479     0/0       0/0  
+    wrist_l     0.411/0.505   0.809/0.810   0.816/0.827     0/0       0/0  
+    hip_l       0.065/0.139   0.156/0.315   0.204/0.349     0/0       0/0  
+    knee_l      0.005/0.073   0.011/0.231   0.013/0.294     0/0       0/0  
+    ankle_l     0.056/0.241   0.094/0.572   0.256/0.612     0/0       0/0  
+    elbow_r loading, peak | p95 of the magnitude (PD then muscle):
+      flexor_n                               -    829.98001 | 302.40074  
+      extensor_n                             -   1118.75133 | 1068.18755 
+      force_n                                -   1118.75133 | 1068.18755 
+      flexor_nm                              -     40.36134 | 15.98834   
+      extensor_nm                            -     39.61866 | 35.49431   
+      net_nm            38.03952 | 34.78163        38.68425 | 35.39780   
+      anchor_m           0.00024 | 0.00018          0.00324 | 0.00112    
+      axis_rad           0.00201 | 0.00122          0.00774 | 0.00436    
+      anchor_speed       0.02006 | 0.01109          0.15027 | 0.07627    
+      anchor_ns          1.41801 | 1.11045         10.14710 | 9.65955    
+      axis_nms           0.24627 | 0.14135          0.23280 | 0.12197    
+      limit_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+      motor_nms          0.00000 | 0.00000          0.00000 | 0.00000    
+
+[3c] GEOMETRY SWEEP. Hinge -1.5345..0.9655 rad; build pose = 87.92 deg of flexion; supported -1.4845..0.7847 rad = 2.9..132.9 deg of flexion.
+    full 0.5 deg sweep in user://elbow_geometry_sweep.csv; every 10th row and the validity changes below (fV at hinge rate -3 / 0 / +3 rad/s; capacities at rate 0)
+      -0.0  | f L 0.245 l 1.29 r +0.0264 fL 0.71 fV 1.07/1.00/0.78 F  640 T +16.9 ok  | e L 0.146 l 0.73 r -0.0213 fL 0.74 fV 0.83/1.00/1.06 F  818 T -17.4 ok
+      10.0  | f L 0.240 l 1.26 r +0.0343 fL 0.76 fV 1.09/1.00/0.73 F  681 T +23.3 ok  | e L 0.150 l 0.75 r -0.0300 fL 0.78 fV 0.77/1.00/1.08 F  857 T -25.8 ok
+      20.0  | f L 0.233 l 1.23 r +0.0417 fL 0.81 fV 1.11/1.00/0.69 F  730 T +30.4 ok  | e L 0.156 l 0.78 r -0.0370 fL 0.82 fV 0.73/1.00/1.09 F  906 T -33.5 ok
+      30.0  | f L 0.226 l 1.19 r +0.0484 fL 0.87 fV 1.12/1.00/0.65 F  782 T +37.9 ok  | e L 0.163 l 0.81 r -0.0421 fL 0.87 fV 0.70/1.00/1.10 F  959 T -40.4 ok
+      40.0  | f L 0.217 l 1.14 r +0.0545 fL 0.92 fV 1.13/1.00/0.62 F  832 T +45.3 ok  | e L 0.171 l 0.85 r -0.0454 fL 0.92 fV 0.68/1.00/1.11 F 1009 T -45.8 ok
+      50.0  | f L 0.207 l 1.09 r +0.0596 fL 0.97 fV 1.14/1.00/0.60 F  873 T +52.0 ok  | e L 0.179 l 0.89 r -0.0470 fL 0.96 fV 0.67/1.00/1.11 F 1051 T -49.4 ok
+      60.0  | f L 0.196 l 1.03 r +0.0636 fL 1.00 fV 1.15/1.00/0.58 F  897 T +57.0 ok  | e L 0.187 l 0.93 r -0.0470 fL 0.98 fV 0.67/1.00/1.11 F 1081 T -50.8 ok
+      70.0  | f L 0.185 l 0.97 r +0.0662 fL 1.00 fV 1.15/1.00/0.57 F  897 T +59.3 ok  | e L 0.195 l 0.97 r -0.0457 fL 1.00 fV 0.68/1.00/1.11 F 1097 T -50.1 ok
+      80.0  | f L 0.173 l 0.91 r +0.0671 fL 0.97 fV 1.15/1.00/0.57 F  871 T +58.4 ok  | e L 0.203 l 1.01 r -0.0432 fL 1.00 fV 0.69/1.00/1.11 F 1099 T -47.5 ok
+      90.0  | f L 0.161 l 0.85 r +0.0659 fL 0.91 fV 1.15/1.00/0.57 F  821 T +54.2 ok  | e L 0.210 l 1.05 r -0.0398 fL 0.99 fV 0.71/1.00/1.10 F 1089 T -43.3 ok
+     100.0  | f L 0.150 l 0.79 r +0.0623 fL 0.84 fV 1.15/1.00/0.59 F  754 T +47.0 ok  | e L 0.217 l 1.08 r -0.0355 fL 0.97 fV 0.74/1.00/1.09 F 1070 T -38.0 ok
+     110.0  | f L 0.140 l 0.74 r +0.0557 fL 0.76 fV 1.13/1.00/0.62 F  680 T +37.9 ok  | e L 0.222 l 1.11 r -0.0305 fL 0.95 fV 0.77/1.00/1.08 F 1046 T -31.9 ok
+     120.0  | f L 0.131 l 0.69 r +0.0456 fL 0.68 fV 1.12/1.00/0.67 F  610 T +27.9 ok  | e L 0.227 l 1.14 r -0.0250 fL 0.93 fV 0.80/1.00/1.07 F 1022 T -25.5 ok
+     130.0  | f L 0.124 l 0.65 r +0.0321 fL 0.62 fV 1.09/1.00/0.75 F  555 T +17.8 ok  | e L 0.231 l 1.16 r -0.0190 fL 0.91 fV 0.84/1.00/1.05 F  999 T -19.0 ok
+     140.0  | f L 0.120 l 0.63 r +0.0156 fL 0.58 fV 1.05/1.00/0.86 F  521 T  +8.1 ok  | e L 0.234 l 1.17 r -0.0128 fL 0.89 fV 0.89/1.00/1.04 F  981 T -12.5 ok
+     143.2  | f L 0.119 l 0.63 r +0.0099 fL 0.57 fV 1.03/1.00/0.91 F    0 T  +0.0 OFF  | e L 0.234 l 1.17 r -0.0107 fL 0.89 fV 0.91/1.00/1.03 F  977 T -10.5 ok
+
+[4] kd sensitivity of the muscle pair (-0.3 rad step at 0.4 s, steps 144..288; kp x 1 in every run; the existing elbow kd is 8):
+    kd x 1.00 (kd = 8.00): numerical faults none; mean |d rate| 1.52 rad/s per step; saturated on 15 of 144 steps; tension peak 1124 N
+    kd x 0.50 (kd = 4.00): numerical faults none; mean |d rate| 1.39 rad/s per step; saturated on 19 of 144 steps; tension peak 1118 N
+    kd x 0.25 (kd = 2.00): numerical faults none; mean |d rate| 1.50 rad/s per step; saturated on 19 of 144 steps; tension peak 1119 N

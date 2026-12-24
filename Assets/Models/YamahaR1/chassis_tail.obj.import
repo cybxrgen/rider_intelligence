@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dsilogh8cxg3d"
+path="res://.godot/imported/chassis_tail.obj-6f505927eaaa801d68951183c4834425.mesh"
+
+[deps]
+
+files=["res://.godot/imported/chassis_tail.obj-6f505927eaaa801d68951183c4834425.mesh"]
+
+source_file="res://Assets/Models/YamahaR1/chassis_tail.obj"
+dest_files=["res://.godot/imported/chassis_tail.obj-6f505927eaaa801d68951183c4834425.mesh", "res://.godot/imported/chassis_tail.obj-6f505927eaaa801d68951183c4834425.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
