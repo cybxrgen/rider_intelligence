@@ -3,17 +3,23 @@
 **Authoritative for:** the last assignment's delivery-time snapshot. Replace this file on each assignment.
 
 ## 1. Assignment
-Integrate a supplied 3D rider model as a visual-only replacement for the primitive rider.
+Perception-driven, task-coupled rider pose generator, in stages. This delivery: Stage 0 (audit, baseline) and Stage 1 (architectural extraction).
 
 ## 2. Status
-Done on local branch `rider-mesh-visual` (from `master` a85521e): `rider.glb`, `rider_mesh_visual.gd`, `U` toggle in `motorcycle_test.gd`. Physics untouched.
+Done on local branch `rider-intelligence-stage1`, from `adaptive-riding-pose` (29728ca). `RiderSteeringPose` is now a facade over
+`rider_state_observer.gd` / `rider_state_snapshot.gd`, `rider_task_planner.gd`, `rider_pose_manifold.gd` / `rider_pose_target.gd` and
+`rider_actuator_scheduler.gd`; `RiderController` gained `register_gain_schedule()` / `apply_gain_schedule()`. Physics untouched.
 
 ## 3. Verification
-VERIFIED: suite 757 passed / 31 failed, same failures as before the change; identical physics state hash with and without the mesh; screenshots under Xvfb.
-UNVERIFIED: real display or GPU, frame rate on target hardware, crash and released-grip poses.
+VERIFIED (Godot 4.7 stable, headless): identical per-test outcomes (754 passed, 34 failed before and after) plus 5 new passing tests;
+identical per-step state hashes over 9 scenarios including released grips and airborne.
+UNVERIFIED: display, frame time, heap allocations per step (no new containers are created per step by inspection, not measured).
 
-## 4. Open
-31 pre-existing test failures; `test_tire_patch_sampler.gd` does not parse. Four rider files had CRLF-only differences in the upload and were left alone. Model licence unverified.
+## 4. Audit notes
+- Update rate: the generator runs once per fixed step (`SimConfig.fixed_timestep`, 1/120 s) from `RiderController.apply_forces()`.
+- The 34 failures predate this work; the previous handoff recorded 31 for an earlier commit. Not investigated.
+- Uploaded tree: 12 files differed from HEAD only in line endings; not committed.
+- No terrain query interface exists (see `ARCHITECTURE.md`).
 
 ## 5. Next action
-User: run the scene, press `U`, judge proportions and hand placement.
+User: review and publish. Then authorize Stage 2.

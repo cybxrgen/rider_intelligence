@@ -479,3 +479,25 @@ Rejected: a large torso raise under braking (0.22 rad) raised the hand-grip peak
 While it is active it owns every rider joint target (including hips, knees and ankles) and the lumbar, hip and knee gains: code that commands those joints itself needs `steering_pose = false` (a running discrete transition is respected until it ends). A released hand or foot returns that limb to neutral.
 Debug view (`Simulation/Debug/target_pose_skeleton.gd`, `O` under `F3` in `motorcycle_test`): presentation-only forward kinematics of the actuators' current targets, rooted at the generator's intended pelvis (measured pelvis without a generator), drawn with the physical skeleton for comparison.
 Not covered by `reset_runtime_state()`: the generator's lean slew and trim and the pose controller's current targets.
+
+### Layered structure (rider intelligence, Stage 1)
+`RiderSteeringPose` is a facade: it owns the tunable parameters and diagnostics and runs one step through separate modules.
+
+```
+SimWorld / motorcycle / rider bodies, player commands
+        | read only
+RiderStateObserver -> RiderStateSnapshot (measurements, filtered estimates, commands)
+        |
+RiderTaskPlanner  (lean and bar, bracing, posture, lift, gaze) ----> RiderActuatorScheduler
+        |                                                                  | scales
+RiderPoseManifold -> RiderPoseTarget (joint references, reach error)   RiderController.apply_gain_schedule()
+        |                                                                  | from the built gains
+RiderPoseController.set_continuous_target() -> actuators -> physics <------+
+```
+
+Order within a step: observe, plan motion, schedule gains (with the previous step's lift), place the pelvis, plan support (lift),
+solve limbs, publish. The scheduler runs before the lift update on purpose, preserving the earlier behaviour.
+
+Not yet present: environment provider and horizon sampling, concurrent task objects with priorities, bump anticipation, tyre and
+suspension telemetry in the snapshot. No general terrain query exists; the candidate sources for an adapter outside
+`Simulation/Rider` are the flat ground plane and the ramps and boxes of `Simulation/Scene/scene_layer.gd`.

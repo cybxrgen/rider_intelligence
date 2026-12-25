@@ -51,6 +51,8 @@ var step_count: int = 0
 var _ordered: Array = []
 var _bodies: Array = []
 var _registered: bool = false
+## joint name -> [built kp, built kd] of the joints whose gains may be scheduled.
+var _schedule_base: Dictionary = {}
 
 
 ## Builds the actuators for every joint of `p_assembly` (a RiderAssembly) and the pose controller at the neutral posture. `p_config` null = defaults.
@@ -208,6 +210,32 @@ func enabled_actuator_count() -> int:
 		if actuator.enabled:
 			count += 1
 	return count
+
+
+## Records the joint's present gains as the base every later schedule is computed from. Only the first call counts.
+func register_gain_schedule(joint_name: String) -> bool:
+	var actuator = actuators.get(joint_name, null)
+	if actuator == null:
+		return false
+	if not _schedule_base.has(joint_name):
+		_schedule_base[joint_name] = [actuator.kp, actuator.kd]
+	return true
+
+
+## The only way scheduled gains reach an actuator: base gain times scale. Writes nothing and returns false when the joint
+## is not registered or a result is refused by the actuator configuration rules. Torque limits are not touched.
+func apply_gain_schedule(joint_name: String, kp_scale: float, kd_scale: float) -> bool:
+	var base = _schedule_base.get(joint_name, null)
+	var actuator = actuators.get(joint_name, null)
+	if base == null or actuator == null:
+		return false
+	var kp: float = base[0] * kp_scale
+	var kd: float = base[1] * kd_scale
+	if not (RiderActuatorConfig.value_ok("kp", kp) and RiderActuatorConfig.value_ok("kd", kd)):
+		return false
+	actuator.kp = kp
+	actuator.kd = kd
+	return true
 
 
 # --- SimForceProvider ---
