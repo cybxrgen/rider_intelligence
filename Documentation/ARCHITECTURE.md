@@ -498,6 +498,35 @@ RiderPoseController.set_continuous_target() -> actuators -> physics <------+
 Order within a step: observe, plan motion, schedule gains (with the previous step's lift), place the pelvis, plan support (lift),
 solve limbs, publish. The scheduler runs before the lift update on purpose, preserving the earlier behaviour.
 
-Not yet present: environment provider and horizon sampling, concurrent task objects with priorities, bump anticipation, tyre and
-suspension telemetry in the snapshot. No general terrain query exists; the candidate sources for an adapter outside
-`Simulation/Rider` are the flat ground plane and the ramps and boxes of `Simulation/Scene/scene_layer.gd`.
+Not yet present: concurrent task objects with priorities, bump anticipation, tyre and suspension telemetry in the snapshot.
+
+### Environment perception (Stage 2; nothing in the rider consumes it yet)
+
+```
+caller's predicted path (RiderTrajectory: world position, distance, time; max 64)
+        v
+RiderHorizonSampler --query(at, time, out)--> RiderEnvironmentProvider
+        v                                        ^ SceneLayerEnvironmentAdapter (Simulation/Scene)
+RiderHorizonProfile (points, features, horizons) ^ SyntheticEnvironmentProvider (Tests)
+```
+
+Injection point: `RiderSteeringPose.environment_provider` (default null, not read).
+
+**Contract.** A query describes the vertical column through a world point. `RiderSurfaceSample.status` is one of VALID, NO_SURFACE,
+UNSUPPORTED, INVALID_QUERY, INVALID_GEOMETRY, UNCERTAIN; position and normal may be read only when `has_surface()`. The base provider
+answers UNSUPPORTED. An unknown column is never reported as flat ground. Solids entirely higher than `overhead_clearance` (1 m) above
+the query point are overhead, not surface.
+
+**Profile.** World coordinates; `position_in()` / `normal_in()` convert to a given frame. Behind entries (negative distance or time) are
+dropped and counted; out-of-order or non-finite entries are kept as INVALID_QUERY. A feature is a change of surface source between two
+consecutive known points; unknown stretches are not bridged. A horizon is complete only if the path reaches its limit and every point
+within it is VALID. `trajectory_curvature` describes the supplied path, not the road; road curvature is not provided.
+
+**SceneLayer adapter.** Ground plane y = 0 plus ramps and boxes at any orientation, by clipping the vertical line against their face
+planes. Balls and cones make a column UNSUPPORTED (bounding sphere, so conservative). A dynamic object is VALID only at time 0 while
+at rest (confidence 0.5); otherwise UNCERTAIN. Motion is not extrapolated; `has_moving_geometry()` warns that clear columns may not
+stay clear. An object with a non-finite pose or unusable size makes every column INVALID_GEOMETRY.
+
+**Limitations.** One line per point: no tyre or motorcycle width, and objects narrower than the point spacing can be missed. Feature
+positions are only as fine as that spacing. The motorcycle's own collision boxes are not environment. Records are preallocated; no net
+memory growth was measured over repeated sampling, which does not prove the absence of transient allocations.

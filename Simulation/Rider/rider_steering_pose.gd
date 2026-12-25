@@ -170,6 +170,8 @@ var observer = Observer.new()
 var planner = Planner.new()
 var manifold = Manifold.new()
 var scheduler = Scheduler.new()
+## Injection point for environment perception (RiderEnvironmentProvider or null). Nothing in update() reads it yet.
+var environment_provider = null
 
 
 ## Captures the neutral pose. Call right after the rider was built. Returns null without motorcycle controls.
