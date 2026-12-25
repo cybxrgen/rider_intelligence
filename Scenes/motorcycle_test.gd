@@ -48,11 +48,9 @@ const TirePatchDebug = preload("res://Simulation/Debug/tire_patch_debug.gd")
 const TargetPoseSkeleton = preload("res://Simulation/Debug/target_pose_skeleton.gd")
 const GridFloor = preload("res://Simulation/Presentation/grid_floor.gd")
 const FrontWheelCalibration = preload("res://Simulation/Motorcycle/front_wheel_calibration.gd")
-const GainSchedule = preload("res://Simulation/Motorcycle/steering_gain_schedule.gd")
 const DraggablePanel = preload("res://Scenes/Ui/draggable_panel.gd")
 const SceneLayer = preload("res://Simulation/Scene/scene_layer.gd")
 const SceneEditor = preload("res://Scenes/scene_editor.gd")
-const RangeBar = preload("res://Scenes/Ui/range_bar.gd")
 const RiderBuilder = preload("res://Simulation/Rider/rider_builder.gd")
 const RiderSpec = preload("res://Simulation/Rider/rider_spec.gd")
 const RiderMeshVisual = preload("res://Simulation/Presentation/rider_mesh_visual.gd")
@@ -158,47 +156,46 @@ var _customization_panel: DraggablePanel = DraggablePanel.new()
 ## Scene objects (ramps, boxes, balls, cones) and their editor (F2). The layer is re-attached to every rebuilt world (R keeps the placed objects).
 var scene_layer = SceneLayer.new()
 var scene_editor = SceneEditor.new()
-## Lean-PID controls (F5 panel, a draggable window). The gains are SPEED-SCHEDULED (SteeringGainSchedule): every gain (and the speed range
-## itself) is ONE range bar whose two ends are the value at the low end and at the high end of the speed range. The panel has two modes:
-##  * view (default): real-time telemetry (current speed, the interpolated Kp / Ki / Kd the PID is using, P / I / D, limiter) with a live
-##    marker on each bar; nothing can be edited;
-##  * edit mode (button): telemetry is paused and hidden, the bars and sliders are editable and every change is pushed to the running controller.
-## `_pid_values` holds the UI values (the panel's only preset: Reset restores the defaults) and is re-applied to every rebuilt scenario, so R
-## and the calibration panel keep the tuning. The slew slider's top value means "off" (INF).
-## Range bars: [id, title, min, max, step, unit, key of the value at the LOW end, key at the HIGH end, handles may cross].
-const PID_RANGES: Array = [
-	["speed", "Gain speed range (min to max)", 0.0, 40.0, 0.5, "m/s", "min_speed", "max_speed", false],
-	["kp", "Kp (low to high speed)", 0.0, 200.0, 1.0, "N m/rad", "kp_low", "kp_high", true],
-	["ki", "Ki (low to high speed)", 0.0, 50.0, 0.5, "N m/(rad s)", "ki_low", "ki_high", true],
-	["kd", "Kd (low to high speed)", 0.0, 60.0, 0.5, "N m s/rad", "kd_low", "kd_high", true],
+## Drive settings (F5 panel): [key, label, min, max, step, unit]. Angles in degrees, rates in deg/s. All are properties of the controls spec.
+const DRIVE_SLIDERS: Array = [
+	["max_lean", "Lean asked for at full steering", 5.0, 45.0, 1.0, "deg"],
+	["lean_rate", "How fast the asked lean changes", 5.0, 360.0, 5.0, "deg/s"],
+	["front_brake_torque", "Front brake max torque", 0.0, 600.0, 10.0, "N m"],
+	["rear_brake_torque", "Rear brake max torque", 0.0, 400.0, 10.0, "N m"],
+	["front_brake_ramp", "Front brake apply time", 0.0, 1.5, 0.05, "s"],
+	["rear_brake_ramp", "Rear brake apply time", 0.0, 1.5, 0.05, "s"],
 ]
-## Single-value sliders: [key, label, min, max, step, unit]. Angles in degrees, rates in deg/s in the UI.
-const PID_SLIDERS: Array = [
-	["max_lean", "Max lean angle", 5.0, 45.0, 1.0, "deg"],
-	["lean_rate", "Lean speed (target slew)", 5.0, 360.0, 5.0, "deg/s"],
-	["d_alpha", "Derivative filter alpha (1 = off)", 0.05, 1.0, 0.05, ""],
-	["max_rate", "Max torque rate (slew)", 10.0, 1000.0, 10.0, "N m/s"],
-	["max_torque", "Max steering torque", 5.0, 100.0, 1.0, "N m"],
-	["front_brake_torque", "Brake: front max torque", 0.0, 600.0, 10.0, "N m"],
-	["rear_brake_torque", "Brake: rear max torque", 0.0, 400.0, 10.0, "N m"],
-	["front_brake_ramp", "Brake: front apply time (0 = instant)", 0.0, 1.5, 0.05, "s"],
-	["rear_brake_ramp", "Brake: rear apply time (0 = instant)", 0.0, 1.5, 0.05, "s"],
+## Rider pose settings: [property of RiderSteeringPose, label, min, max, step, unit, UI units per property unit]. A heading is [title].
+const RIDER_SLIDERS: Array = [
+	["Direction changes"],
+	["reversal_rate_scale", "Reversal speed", 1.0, 4.0, 0.25, "x", 1.0],
+	["Counter-balance and hang-off"],
+	["style_up_speed", "Hang off above", 2.0, 30.0, 0.5, "m/s", 1.0],
+	["style_down_speed", "Counter-balance below", 1.0, 30.0, 0.5, "m/s", 1.0],
+	["style_time", "Style change time", 0.2, 2.0, 0.1, "s", 1.0],
+	["turn_pelvis_shift", "Hang-off pelvis shift", 0.0, 120.0, 5.0, "mm", 1000.0],
+	["counter_pelvis_shift", "Counter-balance pelvis shift", 0.0, 150.0, 5.0, "mm", 1000.0],
+	["Lift off the seat"],
+	["lift_height", "Lift height", 0.0, 70.0, 5.0, "mm", 1000.0],
+	["lift_stiffness", "Extra leg stiffness while lifted", 0.0, 3.0, 0.25, "x", 1.0],
+	["lift_start", "Lift when pelvis is off by", 10.0, 100.0, 5.0, "mm", 1000.0],
+	["lift_stop", "Close enough to sit", 5.0, 80.0, 5.0, "mm", 1000.0],
+	["lift_sit_dwell", "Time close before sitting", 0.0, 2.0, 0.05, "s", 1.0],
+	["lift_rise_time", "Rise time", 0.1, 1.0, 0.05, "s", 1.0],
+	["lift_settle_time", "Settle time", 0.1, 1.0, 0.05, "s", 1.0],
+	["Head and trunk"],
+	["gaze_preview_time", "Gaze look-ahead time", 0.0, 3.0, 0.1, "s", 1.0],
+	["gaze_max_yaw", "Gaze max head turn", 0.0, 50.0, 1.0, "deg", 57.29578],
+	["upright_torso_extension", "Sit-up when slow", 0.0, 25.0, 1.0, "deg", 57.29578],
 ]
-## Telemetry rows: [id, label].
-const PID_TELEMETRY_ROWS: Array = [["speed", "Speed"], ["kp", "Active Kp"], ["ki", "Active Ki"], ["kd", "Active Kd"], ["p", "P term"], ["i", "I term"],
-	["d", "D term"], ["out", "PID output"], ["limit", "Limited by"], ["rate", "Filtered lean rate"]]
-## Gain-curve shapes of the schedule (index = SteeringGainSchedule.Shape), minimum gap between min and max speed, and the slew slider's "off" value.
-const PID_SHAPES: Array = ["Linear", "Smoothstep", "Smootherstep"]
-const MIN_SPEED_GAP: float = 0.5
-const RATE_OFF: float = 1000.0
-var _pid_shape_option: OptionButton = null
-var _pid_ranges: Dictionary = {}
-var _pid_edit_mode: bool = false
-var _pid_edit_button: Button = null
-var _pid_reset_button: Button = null
-var _pid_edit_hint: Label = Label.new()
-var _pid_telemetry_box: GridContainer = GridContainer.new()
-var _pid_telemetry_values: Dictionary = {}
+var _drive_values: Dictionary = {}
+var _drive_sliders: Dictionary = {}
+var _drive_labels: Dictionary = {}
+var _rider_values: Dictionary = {}
+var _rider_sliders: Dictionary = {}
+var _rider_labels: Dictionary = {}
+var _lift_check: CheckBox = CheckBox.new()
+var _rider_status: Label = Label.new()
 ## Suspension sliders (F5 panel, runtime): [key, label, min, max, step, unit]. Preload = static pre-compression of the spring in mm
 ## (front: rest displacement; rear: rest length above the reference length). Damping maxima keep c dt / mu < 2 at the fixed 1/120 s step.
 const SUSP_SLIDERS: Array = [
@@ -216,10 +213,6 @@ var _susp_sliders: Dictionary = {}
 var _susp_labels: Dictionary = {}
 ## Rear spring free length at zero preload (the reference length), captured from each freshly built assembly.
 var _rear_base_rest: float = 0.0
-var _pid_values: Dictionary = {}
-var _pid_sliders: Dictionary = {}
-var _pid_labels: Dictionary = {}
-
 
 var rider_view: int = 0
 var rider_mesh = null  # RiderMeshVisual, null when there is no rider or the model cannot be loaded
@@ -278,7 +271,7 @@ func _build_scenario() -> void:
 	# the tyre surfaces are drawn by the G wireframe, the patches' candidate / active samples by the P view.
 	var config = MotorcyclePrototype.config_with_patches()
 	FrontWheelCalibration.apply(config, _front_wheel_offset)  # moves front wheel + axle + fork slider together; handlebars untouched
-	_apply_pid_values_to_config(config)
+	_apply_drive_values_to_config(config)
 	assembly = MotorcycleBuilder.build(config, world)
 	if assembly != null and assembly.rear_suspension != null:
 		_rear_base_rest = assembly.rear_suspension.rest_length
@@ -307,6 +300,7 @@ func _build_scenario() -> void:
 	rider_spec.actuator_config = actuator_config
 	rider = RiderBuilder.build(assembly, rider_spec)  # push_error + null on failure: the motorcycle then simply has no rider
 	_add_rider_visuals()
+	_apply_rider_values()
 	pose_skeleton.setup(rider)
 	scene_layer.attach(world, assembly, renderer)  # scene objects: re-created in the fresh world (after renderer.clear())
 
@@ -407,7 +401,7 @@ func _process(delta: float) -> void:
 		rider_mesh.offset = _pose(assembly.chassis, alpha).basis.x * 1.2 if rider_view == 3 else Vector3.ZERO
 		rider_mesh.update_view(alpha)
 	if _customization_panel.visible:
-		_update_pid_telemetry()
+		_update_rider_status()
 	debug_overlay.update_overlay(alpha)
 	wireframe.update_wireframe(alpha)
 	patch_view.update_patch_view(alpha)
@@ -702,7 +696,8 @@ func _build_customization_panel(layer: CanvasLayer) -> void:
 		check.set_pressed_no_signal(true)
 		check.toggled.connect(_on_part_toggled.bind(part[0]))
 		box.add_child(check)
-	_build_pid_section(box)
+	_build_drive_section(box)
+	_build_rider_section(box)
 	var susp_title: Label = Label.new()
 	susp_title.text = "Suspension (live)"
 	box.add_child(susp_title)
@@ -731,221 +726,159 @@ func _build_customization_panel(layer: CanvasLayer) -> void:
 	layer.add_child(_customization_panel)
 
 
-## Lean-PID block of the F5 window: header with the Edit-mode button, telemetry grid (view mode), the four range bars, the single-value
-## sliders, the curve selector and the reset button.
-func _build_pid_section(box: VBoxContainer) -> void:
-	var defaults: Dictionary = _pid_defaults()
-	_pid_values["shape"] = defaults["shape"]
-	for item in PID_RANGES:
-		_pid_values[item[6]] = defaults[item[6]]
-		_pid_values[item[7]] = defaults[item[7]]
-	for item in PID_SLIDERS:
-		_pid_values[item[0]] = defaults[item[0]]
-	var header: HBoxContainer = HBoxContainer.new()
-	box.add_child(header)
-	var pid_title: Label = Label.new()
-	pid_title.text = "Brakes (lean PID inactive)"
-	pid_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pid_title.clip_text = true
-	header.add_child(pid_title)
-	_pid_edit_button = Button.new()
-	_pid_edit_button.toggle_mode = true
-	_pid_edit_button.focus_mode = Control.FOCUS_NONE
-	_pid_edit_button.toggled.connect(_set_pid_edit_mode)
-	header.add_child(_pid_edit_button)
-	_pid_edit_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pid_edit_hint.custom_minimum_size = Vector2(120.0, 0.0)
-	box.add_child(_pid_edit_hint)
-	# Telemetry (view mode): a fixed two-column grid, so changing digits never change the layout.
-	_pid_telemetry_box.columns = 2
-	for row in PID_TELEMETRY_ROWS:
-		var name_label: Label = Label.new()
-		name_label.text = row[1]
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_label.clip_text = true
-		_pid_telemetry_box.add_child(name_label)
-		var value_label: Label = Label.new()
-		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value_label.custom_minimum_size = Vector2(150.0, 0.0)
-		value_label.clip_text = true
-		_pid_telemetry_values[row[0]] = value_label
-		_pid_telemetry_box.add_child(value_label)
-	box.add_child(_pid_telemetry_box)
-	# One bar per range (speed, Kp, Ki, Kd).
-	for item in PID_RANGES:
-		var bar = RangeBar.new()
-		bar.configure(item[1], item[5], item[2], item[3], item[4], item[8], MIN_SPEED_GAP if not item[8] else 0.0)
-		bar.set_values(_pid_values[item[6]], _pid_values[item[7]])
-		bar.values_changed.connect(_on_pid_range_changed.bind(item[6], item[7]))
-		_pid_ranges[item[0]] = bar
-		box.add_child(bar)
-	for item in PID_SLIDERS:
-		var lbl: Label = Label.new()
-		lbl.clip_text = true
-		_pid_labels[item[0]] = lbl
-		box.add_child(lbl)
-		var sl: HSlider = HSlider.new()
-		sl.min_value = item[2]
-		sl.max_value = item[3]
-		sl.step = item[4]
-		sl.focus_mode = Control.FOCUS_NONE
-		sl.custom_minimum_size = Vector2(120.0, 20.0)
-		sl.set_value_no_signal(_pid_values[item[0]])
-		sl.value_changed.connect(_on_pid_slider_changed.bind(item[0]))
-		_pid_sliders[item[0]] = sl
-		box.add_child(sl)
-	var shape_label: Label = Label.new()
-	shape_label.text = "Gain curve between min and max speed"
-	shape_label.clip_text = true
-	box.add_child(shape_label)
-	_pid_shape_option = OptionButton.new()
-	_pid_shape_option.focus_mode = Control.FOCUS_NONE
-	for shape_name in PID_SHAPES:
-		_pid_shape_option.add_item(shape_name)
-	_pid_shape_option.select(int(_pid_values["shape"]))
-	_pid_shape_option.item_selected.connect(_on_pid_shape_selected)
-	box.add_child(_pid_shape_option)
-	_pid_reset_button = Button.new()
-	_pid_reset_button.text = "Reset PID defaults"
-	_pid_reset_button.focus_mode = Control.FOCUS_NONE
-	_pid_reset_button.pressed.connect(_on_pid_reset)
-	box.add_child(_pid_reset_button)
-	_update_pid_labels()
-	_set_pid_edit_mode(false)
+func _add_heading(box: VBoxContainer, text: String) -> void:
+	box.add_child(HSeparator.new())
+	var heading: Label = Label.new()
+	heading.text = text
+	box.add_child(heading)
 
 
-## View mode <-> edit mode. View: live telemetry, nothing editable. Edit: telemetry paused and hidden (markers cleared), bars and sliders editable.
-func _set_pid_edit_mode(on: bool) -> void:
-	_pid_edit_mode = on
-	_pid_edit_button.set_pressed_no_signal(on)
-	_pid_edit_button.text = "Edit mode: ON" if on else "Edit mode: OFF"
-	_pid_edit_hint.text = "Editing: telemetry paused. Drag a bar end to stretch or compress, drag the bar to move it, hold Shift to resize about its center." if on else "Live telemetry. Turn on Edit mode to change the ranges."
-	_pid_telemetry_box.visible = not on
-	for id in _pid_ranges:
-		_pid_ranges[id].editable = on
-		if on:
-			_pid_ranges[id].set_marker(NAN)
-	for key in _pid_sliders:
-		_pid_sliders[key].editable = on
-	_pid_shape_option.disabled = not on
-	_pid_reset_button.disabled = not on
+func _add_slider(box: VBoxContainer, item: Array, value: float, on_changed: Callable, sliders: Dictionary, labels: Dictionary) -> void:
+	var label: Label = Label.new()
+	label.clip_text = true
+	labels[item[0]] = label
+	box.add_child(label)
+	var slider: HSlider = HSlider.new()
+	slider.min_value = item[2]
+	slider.max_value = item[3]
+	slider.step = item[4]
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.custom_minimum_size = Vector2(120.0, 20.0)
+	slider.set_value_no_signal(value)
+	slider.value_changed.connect(on_changed.bind(item[0]))
+	sliders[item[0]] = slider
+	box.add_child(slider)
+	_set_slider_label(label, item, value)
 
 
-func _on_pid_range_changed(value_a: float, value_b: float, key_a: String, key_b: String) -> void:
-	_pid_values[key_a] = value_a
-	_pid_values[key_b] = value_b
-	_push_pid_live()
+func _set_slider_label(label: Label, item: Array, value: float) -> void:
+	label.text = "%s: %s %s" % [item[1], String.num(value, 2), item[5]]
 
 
-## Default PID values in UI units, taken from the prototype's spec.
-func _pid_defaults() -> Dictionary:
+func _add_button(box: VBoxContainer, text: String, on_pressed: Callable) -> void:
+	var button: Button = Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(on_pressed)
+	box.add_child(button)
+
+
+func _build_drive_section(box: VBoxContainer) -> void:
+	_add_heading(box, "Steering input and brakes")
+	_drive_values = _drive_defaults()
+	for item in DRIVE_SLIDERS:
+		_add_slider(box, item, _drive_values[item[0]], _on_drive_changed, _drive_sliders, _drive_labels)
+	_add_button(box, "Reset steering and brakes", _on_drive_reset)
+
+
+func _drive_defaults() -> Dictionary:
 	var spec = MotorcyclePrototype.config_with_collision().controls
-	var sch = spec.gain_schedule
 	return {"max_lean": rad_to_deg(spec.max_lean_angle), "lean_rate": rad_to_deg(spec.lean_rate_limit),
-		"min_speed": sch.min_speed, "max_speed": sch.max_speed, "kp_low": sch.kp_at_min_speed, "kp_high": sch.kp_at_max_speed,
-		"ki_low": sch.ki_at_min_speed, "ki_high": sch.ki_at_max_speed, "kd_low": sch.kd_at_min_speed, "kd_high": sch.kd_at_max_speed,
-		"shape": sch.shape, "d_alpha": spec.d_filter_alpha, "max_rate": RATE_OFF if is_inf(spec.max_output_rate) else spec.max_output_rate,
-		"max_torque": spec.max_steering_torque,
 		"front_brake_torque": spec.max_front_brake_torque, "rear_brake_torque": spec.max_rear_brake_torque,
 		"front_brake_ramp": spec.front_brake_ramp_time, "rear_brake_ramp": spec.rear_brake_ramp_time}
 
 
-func _apply_pid_values_to_config(config) -> void:
+func _apply_drive_values_to_config(config) -> void:
 	var s = config.controls
-	if s == null or _pid_values.is_empty():
+	if s == null or _drive_values.is_empty():
 		return
-	s.max_lean_angle = deg_to_rad(_pid_values["max_lean"])
-	s.lean_rate_limit = deg_to_rad(_pid_values["lean_rate"])
-	s.gain_schedule = _schedule_from_values()
-	s.d_filter_alpha = _pid_values["d_alpha"]
-	s.max_output_rate = _rate_from_ui(_pid_values["max_rate"])
-	s.max_steering_torque = _pid_values["max_torque"]
-	s.max_front_brake_torque = _pid_values["front_brake_torque"]
-	s.max_rear_brake_torque = _pid_values["rear_brake_torque"]
-	s.front_brake_ramp_time = _pid_values["front_brake_ramp"]
-	s.rear_brake_ramp_time = _pid_values["rear_brake_ramp"]
+	s.max_lean_angle = deg_to_rad(_drive_values["max_lean"])
+	s.lean_rate_limit = deg_to_rad(_drive_values["lean_rate"])
+	s.max_front_brake_torque = _drive_values["front_brake_torque"]
+	s.max_rear_brake_torque = _drive_values["rear_brake_torque"]
+	s.front_brake_ramp_time = _drive_values["front_brake_ramp"]
+	s.rear_brake_ramp_time = _drive_values["rear_brake_ramp"]
 
 
-## The gain schedule described by the UI values (a fresh object; the controller copies it).
-func _schedule_from_values():
-	var v: Dictionary = _pid_values
-	return GainSchedule.new(v["min_speed"], v["max_speed"], v["kp_low"], v["kp_high"], v["ki_low"], v["ki_high"], v["kd_low"], v["kd_high"], int(v["shape"]))
-
-
-## Slew slider value -> output rate: its top position means no limit.
-func _rate_from_ui(value: float) -> float:
-	return INF if value >= RATE_OFF else value
-
-
-func _on_pid_slider_changed(value: float, key: String) -> void:
-	_pid_values[key] = value
-	_update_pid_labels()
-	_push_pid_live()
-
-
-func _on_pid_shape_selected(index: int) -> void:
-	_pid_values["shape"] = index
-	_push_pid_live()
-
-
-func _on_pid_reset() -> void:
-	_pid_values = _pid_defaults()
-	for key in _pid_sliders:
-		_pid_sliders[key].set_value_no_signal(_pid_values[key])
-	for item in PID_RANGES:
-		_pid_ranges[item[0]].set_values(_pid_values[item[6]], _pid_values[item[7]])
-	if _pid_shape_option != null:
-		_pid_shape_option.select(int(_pid_values["shape"]))
-	_update_pid_labels()
-	_push_pid_live()
-
-
-func _update_pid_labels() -> void:
-	for item in PID_SLIDERS:
-		var value: float = _pid_values[item[0]]
-		if item[0] == "max_rate":
-			_pid_labels[item[0]].text = "%s: %s" % [item[1], "off" if value >= RATE_OFF else "%.0f %s" % [value, item[5]]]
-		elif item[0] == "d_alpha":
-			_pid_labels[item[0]].text = "%s: %.2f" % [item[1], value]
-		else:
-			_pid_labels[item[0]].text = "%s: %.1f %s" % [item[1], value, item[5]]
-
-
-## Retunes the running controller without rebuilding the machine (state is kept).
-func _push_pid_live() -> void:
+func _on_drive_changed(value: float, key: String) -> void:
+	_drive_values[key] = value
+	for item in DRIVE_SLIDERS:
+		if item[0] == key:
+			_set_slider_label(_drive_labels[key], item, value)
 	if assembly == null or assembly.controls == null:
 		return
-	var v: Dictionary = _pid_values
-	if not assembly.controls.apply_tuning(deg_to_rad(v["max_lean"]), deg_to_rad(v["lean_rate"]), _schedule_from_values(), v["d_alpha"], _rate_from_ui(v["max_rate"]), v["max_torque"],
-			v["front_brake_torque"], v["rear_brake_torque"], v["front_brake_ramp"], v["rear_brake_ramp"]):
-		push_error("motorcycle_test: invalid PID tuning refused.")
+	var v: Dictionary = _drive_values
+	var s = assembly.controls.spec
+	if not assembly.controls.apply_tuning(deg_to_rad(v["max_lean"]), deg_to_rad(v["lean_rate"]), s.gain_schedule, s.d_filter_alpha,
+			s.max_output_rate, s.max_steering_torque, v["front_brake_torque"], v["rear_brake_torque"], v["front_brake_ramp"], v["rear_brake_ramp"]):
+		push_error("motorcycle_test: invalid drive tuning refused.")
 
 
-## Live read-only telemetry of the lean PID (F5 panel, VIEW mode only): speed, the interpolated gains the PID is using right now, the P / I / D
-## terms and what limits the output; the same speed and gains also move a marker along their range bars. Refreshed every rendered frame while
-## the panel is open and not in edit mode; reads the last fixed step's values, writes nothing.
-func _update_pid_telemetry() -> void:
-	if _pid_edit_mode or assembly == null or assembly.controls == null or _pid_values.is_empty():
+func _on_drive_reset() -> void:
+	var defaults: Dictionary = _drive_defaults()
+	for key in _drive_sliders:
+		_drive_sliders[key].value = defaults[key]
+
+
+## The running posture generator, or null without a rider.
+func _steering_pose():
+	if rider == null or rider.controller == null or not rider.controller.target_generator.is_valid():
+		return null
+	return rider.controller.target_generator.get_object()
+
+
+func _build_rider_section(box: VBoxContainer) -> void:
+	_add_heading(box, "Rider pose")
+	_rider_status.clip_text = true
+	box.add_child(_rider_status)
+	_lift_check.text = "Lift off the seat to move across"
+	_lift_check.focus_mode = Control.FOCUS_NONE
+	_lift_check.set_pressed_no_signal(true)
+	_lift_check.toggled.connect(_on_lift_toggled)
+	box.add_child(_lift_check)
+	var defaults = preload("res://Simulation/Rider/rider_steering_pose.gd").new()
+	for item in RIDER_SLIDERS:
+		if item.size() == 1:
+			_add_heading(box, item[0])
+			continue
+		_add_slider(box, item, float(defaults.get(item[0])) * item[6], _on_rider_changed, _rider_sliders, _rider_labels)
+	_add_button(box, "Reset rider pose", _on_rider_reset)
+	_apply_rider_values()
+
+
+func _on_rider_changed(value: float, key: String) -> void:
+	_rider_values[key] = value
+	# The two style speeds keep their order: moving one past the other drags it along.
+	if key == "style_up_speed" and _rider_sliders["style_down_speed"].value > value:
+		_rider_sliders["style_down_speed"].value = value
+	elif key == "style_down_speed" and _rider_sliders["style_up_speed"].value < value:
+		_rider_sliders["style_up_speed"].value = value
+	for item in RIDER_SLIDERS:
+		if item[0] == key:
+			_set_slider_label(_rider_labels[key], item, value)
+	_apply_rider_values()
+
+
+func _on_lift_toggled(on: bool) -> void:
+	_rider_values["lift_enabled"] = on
+	_apply_rider_values()
+
+
+## Writes the changed rider settings into the posture generator (also after every scenario build, which makes a new one).
+func _apply_rider_values() -> void:
+	var pose = _steering_pose()
+	if pose == null:
 		return
-	var c = assembly.controls
-	var pid = c.steering_pid
-	var clamped: float = clampf(pid.last_p + pid.last_i + pid.last_d, -pid.output_limit, pid.output_limit)
-	var limiter: String = "torque limit" if pid.last_saturated else ("slew limit" if not is_equal_approx(pid.last_output, clamped) else "none")
-	var t: Dictionary = _pid_telemetry_values
-	t["speed"].text = "%.1f m/s" % c.last_speed
-	t["kp"].text = "%.1f N m/rad" % c.last_kp
-	t["ki"].text = "%.2f N m/(rad s)" % c.last_ki
-	t["kd"].text = "%.1f N m s/rad" % c.last_kd
-	t["p"].text = "%+.1f N m" % pid.last_p
-	t["i"].text = "%+.1f N m" % pid.last_i
-	t["d"].text = "%+.1f N m" % pid.last_d
-	t["out"].text = "%+.1f of +-%.0f N m" % [pid.last_output, pid.output_limit]
-	t["limit"].text = limiter
-	t["rate"].text = "%+.1f deg/s" % rad_to_deg(-pid.last_filtered_rate)
-	_pid_ranges["speed"].set_marker(c.last_speed)
-	_pid_ranges["kp"].set_marker(c.last_kp)
-	_pid_ranges["ki"].set_marker(c.last_ki)
-	_pid_ranges["kd"].set_marker(c.last_kd)
+	for item in RIDER_SLIDERS:
+		if item.size() > 1 and _rider_values.has(item[0]):
+			pose.set(item[0], _rider_values[item[0]] / item[6])
+	pose.lift_enabled = _rider_values.get("lift_enabled", true)
+
+
+func _on_rider_reset() -> void:
+	var defaults = preload("res://Simulation/Rider/rider_steering_pose.gd").new()
+	for item in RIDER_SLIDERS:
+		if item.size() > 1:
+			_rider_sliders[item[0]].value = float(defaults.get(item[0])) * item[6]
+	_lift_check.button_pressed = true
+
+
+func _update_rider_status() -> void:
+	var pose = _steering_pose()
+	if pose == null or assembly == null or assembly.controls == null:
+		_rider_status.text = "No rider"
+		return
+	_rider_status.text = "%.1f m/s | %s | lift %.0f%%" % [assembly.controls.last_speed, "hang-off" if pose._hang_latched else "counter-balance", pose.lift * 100.0]
 
 
 ## Default suspension values in UI units, from the prototype's specs (damping defaults to the single configured coefficient for both directions).

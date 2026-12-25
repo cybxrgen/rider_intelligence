@@ -148,6 +148,18 @@ var lift_rise_time: float = 0.3
 var lift_settle_time: float = 0.45
 ## The rider sits only once the pelvis has stayed within lift_stop of the target this long (s).
 var lift_sit_dwell: float = 0.25
+## Master switch of the lift.
+var lift_enabled: bool = true
+## The lift also starts at once when the steering command changes by more than lift_command_step, or the sideways target moves faster than
+## lift_move_speed (m/s), so the rider is already light when the pose sets off; it does not sit while the target is still moving.
+var lift_command_step: float = 0.4
+var lift_move_speed: float = 0.08
+var _command_ref: float = 0.0
+## A steering reversal slews lean_target this many times faster than lean_rate_limit, all the way to the new side (no change of speed at
+## neutral), so the posture and the bars set off without first spending the whole unwind at the normal rate.
+var reversal_rate_scale: float = 2.0
+var _reversing: bool = false
+var _last_target_x: float = NAN
 ## While light, the legs aim past the sideways target by this share of the remaining error, at most lift_max_push (m).
 var lift_push: float = 0.5
 var lift_max_push: float = 0.04
@@ -262,7 +274,12 @@ func update(controller, dt: float) -> void:
 	var max_lean: float = limit + low_speed_extra_lean * minf(limit / posture_full_lean, 1.0) * slow_share
 	var full_lean: float = posture_full_lean + low_speed_extra_lean * slow_share
 	var goal: float = controls.steering * max_lean
-	lean_target = move_toward(lean_target, goal, spec.lean_rate_limit * dt) if spec.lean_rate_limit > 0.0 else goal
+	if goal * lean_target < 0.0 and absf(lean_target) > 0.02:
+		_reversing = true
+	elif is_equal_approx(lean_target, goal) or goal == 0.0:
+		_reversing = false
+	var slew: float = spec.lean_rate_limit * (reversal_rate_scale if _reversing else 1.0)
+	lean_target = move_toward(lean_target, goal, slew * dt) if spec.lean_rate_limit > 0.0 else goal
 
 	var joint = bike.steering_joint
 	var delta: float = joint.angle()
@@ -336,7 +353,12 @@ func update(controller, dt: float) -> void:
 
 	var actual: Vector3 = inv * (controller.assembly.bodies["pelvis"].position - chassis.position)
 	var miss: float = pelvis.origin.x - actual.x
-	_update_lift(dt, absf(miss), not controls.airborne and rolling >= 1.0 and bracing < 0.3 and controller.assembly.feet_attached() == 2)
+	var target_speed: float = 0.0 if is_nan(_last_target_x) or dt <= 0.0 else absf(pelvis.origin.x - _last_target_x) / dt
+	_last_target_x = pelvis.origin.x
+	# The reference trails the command, so both a key press and a ramped stick count as a change.
+	var turning_in: bool = absf(controls.steering - _command_ref) > lift_command_step and absf(controls.steering) > 0.1
+	_command_ref = move_toward(_command_ref, controls.steering, 2.0 * dt)
+	_update_lift(dt, absf(miss), turning_in or target_speed > lift_move_speed, not controls.airborne and rolling >= 1.0 and bracing < 0.3 and controller.assembly.feet_attached() == 2)
 	pelvis.origin.y += lift_height * lift
 	# The sideways overshoot is an effort for the legs, not part of the pose: the target shown (and tracked) leaves it out.
 	target_pelvis = pelvis
@@ -463,11 +485,12 @@ func _solve_two_bone(limb: Dictionary, root: Vector3, target: Vector3, pole: Vec
 ## Ball joint target that puts the child at `child_q` under a parent at `parent_q` (both chassis frame).
 ## Lifts as soon as the pelvis is more than lift_start off and stays up until it has been close for lift_sit_dwell; no timeout or pause.
 ## The phase ramps at a limited rate and is eased, so the lift starts and ends without a velocity step.
-func _update_lift(dt: float, miss: float, allowed: bool) -> void:
-	_near_time = _near_time + dt if miss < lift_stop else 0.0
+func _update_lift(dt: float, miss: float, moving: bool, allowed: bool) -> void:
+	_near_time = _near_time + dt if miss < lift_stop and not moving else 0.0
+	allowed = allowed and lift_enabled
 	if not allowed or _near_time >= lift_sit_dwell:
 		_lifting = false
-	elif miss > lift_start:
+	elif miss > lift_start or moving:
 		_lifting = true
 	_lift_phase = move_toward(_lift_phase, 1.0 if _lifting else 0.0, dt / (lift_rise_time if _lifting else lift_settle_time))
 	lift = smoothstep(0.0, 1.0, _lift_phase)
