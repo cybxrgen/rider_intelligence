@@ -530,3 +530,8 @@ stay clear. An object with a non-finite pose or unusable size makes every column
 **Limitations.** One line per point: no tyre or motorcycle width, and objects narrower than the point spacing can be missed. Feature
 positions are only as fine as that spacing. The motorcycle's own collision boxes are not environment. Records are preallocated; no net
 memory growth was measured over repeated sampling, which does not prove the absence of transient allocations.
+
+**Debug view and test scene.** `Scenes/rider_perception_test.tscn` extends the `motorcycle_test` scene, builds the adapter after every
+scenario build, injects it into `environment_provider` and samples it every frame. `Simulation/Debug/rider_perception_view.gd` draws the
+profile (presentation only). `Simulation/Debug/perception_probe_path.gd` supplies a constant-curvature path chosen by the tester: it is a
+test input, not a predictor, and nothing in `Simulation/Rider` depends on it.
