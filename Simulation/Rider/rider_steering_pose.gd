@@ -28,7 +28,7 @@ extends RefCounted
 ## Braking: pelvis and torso pitch back; under hard braking the pelvis also slides back. Acceleration: the torso folds forward. Turning: below counter_lean_max_speed
 ## a lean (commanded or not) moves the trunk to the OUTSIDE, above hang_off_full_speed to the inside (pelvis shift / roll / yaw, inside knee out), smoothstep between.
 ## The pelvis has no actuator (it rests on the seat): it is moved by the leg targets, two-bone IK from the intended pelvis to the feet on the
-## pegs, as the arms follow the bars. The head keeps its chassis pitch and, at speed, levels its roll with the horizon.
+## pegs, as the arms follow the bars. The head stays level with the horizon at every speed and yaws towards the predicted path.
 ## Lumbar, hip and knee kp / kd scale with the effective gravity |g - a| between gain_scale_min and gain_scale_max.
 ## Target velocities are not supplied: RiderPoseController takes the finite difference of successive continuous targets.
 ##
@@ -96,7 +96,7 @@ var brake_arm_reach: float = 0.12
 ## knees towards the tank. Braking sits the rider up out of the crouch in proportion to the braking level.
 var tuck_start_speed: float = 8.0
 var tuck_full_speed: float = 32.0
-var upright_torso_extension: float = 0.40
+var upright_torso_extension: float = 0.20
 var tuck_torso_flexion: float = 0.05
 var tuck_pelvis_back: float = 0.04
 var tuck_knee_squeeze: float = 0.04
@@ -133,6 +133,38 @@ var _legs: Array = []
 var _torso: Transform3D
 var _pelvis: Transform3D
 var _head_q: Quaternion
+## Posture style: 0 counter-balance .. 1 hang-off. It latches to hang-off above style_up_speed and back below style_down_speed, and moves
+## there over style_time, so the two sideways movements (which oppose each other) do not sit cancelled at a steady speed.
+var style_up_speed: float = 10.5
+var style_down_speed: float = 9.0
+var style_time: float = 0.8
+var _hang_latched: bool = false
+var _style_phase: float = -1.0
+## Lift, shift, sit: when the pelvis is more than lift_start off sideways, the legs raise it off the seat, it moves over, and settles again.
+var lift_height: float = 0.035
+var lift_start: float = 0.035
+var lift_stop: float = 0.02
+var lift_rise_time: float = 0.3
+var lift_settle_time: float = 0.45
+## The rider sits only once the pelvis has stayed within lift_stop of the target this long (s).
+var lift_sit_dwell: float = 0.25
+## While light, the legs aim past the sideways target by this share of the remaining error, at most lift_max_push (m).
+var lift_push: float = 0.5
+var lift_max_push: float = 0.04
+## Extra hip and knee gain while lifting: the factor on kp is 1 + lift_stiffness * lift.
+var lift_stiffness: float = 2.0
+## 0 seated .. 1 fully lifted, of the last step.
+var lift: float = 0.0
+var _lift_phase: float = 0.0
+var _lifting: bool = false
+var _near_time: float = 0.0
+## Gaze: the rider looks at the point `gaze_preview_time` ahead (at least `gaze_min_distance` m) on the predicted arc.
+var gaze_preview_time: float = 1.5
+var gaze_min_distance: float = 5.0
+var gaze_max_yaw: float = 0.6
+var gaze_tau: float = 0.2
+## Head yaw from the bike's heading (rad, > 0 left) of the last step.
+var gaze_yaw: float = 0.0
 var _last_velocity: Vector3 = Vector3.ZERO
 var _has_velocity: bool = false
 var _accel_rate: float = 0.0
@@ -264,7 +296,10 @@ func update(controller, dt: float) -> void:
 
 	var command: float = clampf(lean_target / max_lean, -1.0, 1.0)
 	var leading_lean: float = lean + lean_lead * lean_rate
-	lean_demand = 0.0 if controls.airborne else clampf(lerpf(leading_lean, lean_target, turn_feedforward * absf(command)), -maxf(full_lean, max_lean), maxf(full_lean, max_lean))
+	# The command's share grows with its size and with how far the bike still has to lean, so it does not vanish as a reversal
+	# passes through centre (where the bike, counter-steering, still leans the old way).
+	var share: float = clampf(turn_feedforward * absf(command) + absf(lean_target - leading_lean) / max_lean, 0.0, 1.0)
+	lean_demand = 0.0 if controls.airborne else clampf(lerpf(leading_lean, lean_target, share), -maxf(full_lean, max_lean), maxf(full_lean, max_lean))
 	effective_accel = Vector3(9.81 * tan(lean_demand), inertial_accel.y, _brace_accel)
 
 	var square: float = _brace_accel * _brace_accel
@@ -282,9 +317,16 @@ func update(controller, dt: float) -> void:
 	var sit: float = braking * pace
 	var tuck: float = crouch * (1.0 - sit)
 	var trunk_pitch: float = lerpf(lerpf(upright_torso_extension * rolling, -tuck_torso_flexion, crouch), 0.0, sit)
-	var hang: float = turn_amount * fast * rolling
+	if speed > style_up_speed:
+		_hang_latched = true
+	elif speed < style_down_speed:
+		_hang_latched = false
+	var wanted_style: float = 1.0 if _hang_latched else 0.0
+	_style_phase = wanted_style if _style_phase < 0.0 or dt <= 0.0 else move_toward(_style_phase, wanted_style, dt / style_time)
+	var style: float = smoothstep(0.0, 1.0, _style_phase)
+	var hang: float = turn_amount * style * rolling
 	# Low speed: the trunk goes to the high side of any lean, commanded or not.
-	var counter: float = turn_amount * (1.0 - fast) * rolling
+	var counter: float = turn_amount * (1.0 - style) * rolling
 	_modulate_gains()
 
 	var pelvis_q: Quaternion = Quaternion(Vector3.BACK, turn_pelvis_roll * (hang - counter)) * Quaternion(Vector3.UP, turn_pelvis_yaw * hang) \
@@ -292,16 +334,33 @@ func update(controller, dt: float) -> void:
 	var pelvis: Transform3D = Transform3D(Basis(pelvis_q),
 		_pelvis.origin + Vector3(counter_pelvis_shift * counter - turn_pelvis_shift * hang, 0.0, brake_pelvis_back * braking * bracing + tuck_pelvis_back * tuck))
 
+	var actual: Vector3 = inv * (controller.assembly.bodies["pelvis"].position - chassis.position)
+	var miss: float = pelvis.origin.x - actual.x
+	_update_lift(dt, absf(miss), not controls.airborne and rolling >= 1.0 and bracing < 0.3 and controller.assembly.feet_attached() == 2)
+	pelvis.origin.y += lift_height * lift
+	# The sideways overshoot is an effort for the legs, not part of the pose: the target shown (and tracked) leaves it out.
 	target_pelvis = pelvis
+	pelvis.origin.x += clampf(lift_push * miss, -lift_max_push, lift_max_push) * lift
 	has_target_pelvis = true
 	var joints: Dictionary = controller.assembly.joints
 	var lumbar: Vector3 = pelvis * joints["lumbar"].local_anchor_a
-	var roll: float = body_lean_gain * lean_demand * (2.0 * fast - 1.0) * rolling + turn_torso_roll * hang - counter_torso_roll * counter
+	var roll: float = body_lean_gain * lean_demand * (2.0 * style - 1.0) * rolling + turn_torso_roll * hang - counter_torso_roll * counter
 	var torso_q: Quaternion = Quaternion(Vector3.BACK, roll) \
 		* Quaternion(Vector3.RIGHT, trunk_pitch + brake_torso_extension * bracing + arm_reach - accel_torso_flexion * driving) * _torso.basis.get_rotation_quaternion()
 	var torso: Transform3D = Transform3D(Basis(torso_q), lumbar - torso_q * joints["lumbar"].local_anchor_b)
 	_orient(controller, "lumbar", pelvis_q, torso_q)
-	_orient(controller, "neck", torso_q, Quaternion(Vector3.BACK, -lean * fast) * _head_q)
+	# Path curvature (> 0 left): from the bar angle when slow, from the demanded lean at speed (the bars counter-steer there).
+	var curvature: float = 0.0
+	if not controls.airborne:
+		curvature = lerpf(tan(delta * _cos_rake) / _wheelbase, 9.81 * tan(lean_demand) / maxf(speed * speed, 16.0), fast)
+	# The chord to a point d along an arc is off the heading by curvature * d / 2.
+	var look: float = curvature * maxf(speed * gaze_preview_time, gaze_min_distance) * 0.5
+	gaze_yaw = lerpf(gaze_yaw, clampf(look, -gaze_max_yaw, gaze_max_yaw), _blend(dt, gaze_tau))
+	var forward: Vector3 = chassis.orientation * Vector3.FORWARD
+	var gaze: Quaternion = Quaternion(Vector3.UP, atan2(-forward.x, -forward.z) + gaze_yaw)
+	# Relative to the torso where it actually is, so trunk tracking error does not tip the head.
+	var actual_torso: Quaternion = inv * controller.actuators["neck"].joint.body_a.orientation
+	_orient(controller, "neck", actual_torso, inv * gaze * _head_q)
 
 	for leg in _legs:
 		_update_leg(controller, leg, pelvis, hang, brake_knee_squeeze * bracing + tuck_knee_squeeze * tuck)
@@ -336,8 +395,9 @@ func _modulate_gains() -> void:
 	var load_excess: float = Vector3(effective_accel.x, -9.81, effective_accel.z).length() - 9.81
 	gain_scale = lerpf(gain_scale_min, gain_scale_max, smoothstep(0.0, gain_full_load, load_excess))
 	for entry in _modulated:
-		var kp: float = entry[1] * gain_scale
-		var kd: float = entry[2] * sqrt(maxf(gain_scale, 0.0))
+		var scale: float = gain_scale * (1.0 if entry[0] == _modulated[0][0] else 1.0 + lift_stiffness * lift)
+		var kp: float = entry[1] * scale
+		var kd: float = entry[2] * sqrt(maxf(scale, 0.0))
 		if RiderActuatorConfig.value_ok("kp", kp) and RiderActuatorConfig.value_ok("kd", kd):
 			entry[0].kp = kp
 			entry[0].kd = kd
@@ -401,6 +461,18 @@ func _solve_two_bone(limb: Dictionary, root: Vector3, target: Vector3, pole: Vec
 
 
 ## Ball joint target that puts the child at `child_q` under a parent at `parent_q` (both chassis frame).
+## Lifts as soon as the pelvis is more than lift_start off and stays up until it has been close for lift_sit_dwell; no timeout or pause.
+## The phase ramps at a limited rate and is eased, so the lift starts and ends without a velocity step.
+func _update_lift(dt: float, miss: float, allowed: bool) -> void:
+	_near_time = _near_time + dt if miss < lift_stop else 0.0
+	if not allowed or _near_time >= lift_sit_dwell:
+		_lifting = false
+	elif miss > lift_start:
+		_lifting = true
+	_lift_phase = move_toward(_lift_phase, 1.0 if _lifting else 0.0, dt / (lift_rise_time if _lifting else lift_settle_time))
+	lift = smoothstep(0.0, 1.0, _lift_phase)
+
+
 func _orient(controller, joint_name: String, parent_q: Quaternion, child_q: Quaternion) -> void:
 	var rest: Quaternion = controller.actuators[joint_name].rest_rotation()
 	controller.pose.set_continuous_target(joint_name, (parent_q.inverse() * child_q * rest.inverse()).normalized())

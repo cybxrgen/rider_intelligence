@@ -154,7 +154,7 @@ static func build(motorcycle, spec: RiderSpec = null) -> RiderAssembly:
 		var hand_name: String = "hand_r" if side_name == "right" else "hand_l"
 		var grip_point: Vector3 = pose.grips[side_name]
 		var grip = RiderGripConstraint.from_world(motorcycle.steering, assembly.bodies[hand_name], grip_point, grip_point, spec.grip_max_force,
-			spec.grip_release_time, spec.grip_release_distance)
+			spec.grip_release_time, spec.grip_release_distance, spec.grip_max_torque)
 		if grip == null:
 			return _fail(assembly, added_bodies, added_constraints, "grip '%s' could not be created" % side_name)
 		for contact in assembly.contacts:

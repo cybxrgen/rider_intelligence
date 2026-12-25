@@ -12,6 +12,7 @@ var rider = null
 var skeleton: Skeleton3D = null
 var offset: Vector3 = Vector3.ZERO  # presentation offset (side-by-side comparison)
 var _relative: Transform3D  # skeleton space -> this node's space
+var _hand_up: Dictionary = {}  # side -> back-of-hand direction in the hand body's frame, taken at setup
 var _rest: Dictionary = {}  # bone name -> rest Transform3D in rider space
 var _pose: Dictionary = {}  # bone name -> Transform3D set this frame (unstretched)
 var _tf: Dictionary = {}    # body name -> interpolated Transform3D
@@ -20,6 +21,8 @@ var _tf: Dictionary = {}    # body name -> interpolated Transform3D
 ## false when the model or its expected bones are missing (the caller keeps the primitive rider).
 func setup(p_rider) -> bool:
 	rider = p_rider
+	for side in SIDES:
+		_hand_up[side[0]] = rider.bodies["hand_" + side[0]].orientation.inverse() * Vector3.UP
 	var scene: PackedScene = load(MODEL_PATH) if ResourceLoader.exists(MODEL_PATH) else null
 	if scene == null:
 		return false
@@ -99,7 +102,7 @@ func _arm(s: String, prefix: String, sign_x: float, torso: Basis) -> void:
 	if rest_back.x * sign_x < 0.0:  # in the rest pose the back of the hand faces outwards
 		rest_back = -rest_back
 	var fingers: Vector3 = -(_tf["hand_" + s].basis.y)
-	var turn: Basis = _frame(fingers, Vector3.UP) * _frame(rest_fingers, rest_back).transposed()
+	var turn: Basis = _frame(fingers, _tf["hand_" + s].basis * _hand_up[s]) * _frame(rest_fingers, rest_back).transposed()
 	_put(hand, wrist, turn)
 	var curl_axis: Vector3 = (turn * rest_fingers).cross(turn * -rest_back).normalized()
 	for finger in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
