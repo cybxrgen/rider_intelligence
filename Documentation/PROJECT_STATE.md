@@ -71,6 +71,10 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 2 consolidation:** Godot 4.7 stable headless, one test file per process: 774 passed, 34 failed, no skips.
+The baseline on `ef621b7` in the same environment was 773 passed, 34 failed; the only difference is one new passing test.
+`test_tire_patch_sampler.gd` still does not parse. Not run: anything graphical.
+
 **Perception debug view and test scene:** Godot 4.7.2 headless, one test file per process: 773 passed, 34 failed. Per test the only difference
 from a baseline run on the Stage 2 commit is 5 new passing tests (`test_rider_perception_debug.gd`). The scene was inspected from screenshots
 under Xvfb (software renderer), not used interactively. `test_tire_patch_sampler.gd` still does not parse.
@@ -264,6 +268,18 @@ Measured values come from earlier agents' experiments and are REPORTED unless re
 - The test suite takes about 170 s (about 3x the pre-M2.2 time), mostly six-body runs at 200 iterations; no CI exists.
 - Visual inspection so far: only the superseded M2.5.1.2 wireframe design, from software-rendered screenshots (none for M2.5.2); the rest of the presentation/debug code and scenes have no automated tests.
 - A GDScript runtime error aborts the whole test run (engine limitation); treat as failure.
+
+### Rider perception (rider intelligence Stage 2; VERIFIED headless with `Tools/rider_perception_profile.gd` unless stated)
+- **Narrow objects are missed.** One vertical line per trajectory point. Fraction of placements of a box of length L on a straight path
+  that no point hits, at point spacing d: d = 0.25 m: L = 0.10 m 0.60; d = 0.5 m: L = 0.10 m 0.80, L = 0.25 m 0.50; d = 1.0 m:
+  L = 0.25 m 0.75, L = 0.5 m 0.50. It is about 1 - L/d. A consumer must not read "no feature" as "nothing there" below the spacing.
+- **No width.** The path is a line: objects beside it, including ones a tyre or peg would hit, are not seen.
+- **Balls and cones are not described.** A column that may touch one (bounding sphere, so conservative) is UNSUPPORTED (by test).
+- **Dynamic objects are reported where they are now.** Motion is not extrapolated; for any future time the surface is UNCERTAIN. A moving
+  object that is not yet in a column is announced only by `moving_geometry` (by inspection).
+- **Sampling cost** of one 64-point profile, median on one CPU: 0.55 ms with no objects, 1.0 ms with 4 boxes, 3.2 ms with 24 boxes on
+  the path (one outlying run 5.9 ms). The last is over a third of the 8.33 ms step: do not sample every physics step without need.
+- **Flat world only:** ground plane y = 0, ramps and boxes.
 
 ### Passive rider (M3 Stage 3B0; VERIFIED headless)
 - Passive mode is independent of pose targets and actuator configuration (bit-identical trajectories). Suite on Godot 4.7.2, file by file: 48 of 49 files complete, 744 passed, 27 failed (same names as before this stage); `test_tire_patch_sampler.gd` exceeds the 285 s limit used.

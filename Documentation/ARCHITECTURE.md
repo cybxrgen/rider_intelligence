@@ -535,3 +535,6 @@ memory growth was measured over repeated sampling, which does not prove the abse
 scenario build, injects it into `environment_provider` and samples it every frame. `Simulation/Debug/rider_perception_view.gd` draws the
 profile (presentation only). `Simulation/Debug/perception_probe_path.gd` supplies a constant-curvature path chosen by the tester: it is a
 test input, not a predictor, and nothing in `Simulation/Rider` depends on it.
+The scene is a **permanent development and debugging tool**: keep it working when the perception interfaces change. It must show the
+output of the real provider, sampler and adapter and never query the environment or compute samples itself
+(`Tests/test_rider_perception_debug.gd` compares it with a fresh sampler and adapter).
