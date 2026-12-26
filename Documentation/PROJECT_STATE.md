@@ -71,6 +71,10 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 1:** Godot 4.7 headless, one test file per process. Before the change: 754 passed, 34 failed. After: the same
+outcome for every one of those tests, plus 5 new passing tests (`test_rider_intelligence.gd`). `test_tire_patch_sampler.gd` does not parse
+and is not counted. A per-step SHA-256 of body states, joint targets, gains and pose diagnostics over 9 scripted scenarios is identical before and after.
+
 **Rider mesh visual:** Godot 4.7 headless, one test file per process: 757 passed, 31 failed, the same failing names before and after; `test_tire_patch_sampler.gd` does not parse and is not counted.
 
 **Gravito-inertial rider posture:** Godot 4.7 headless, one test file per process: 755 passed, 25 failed (with the target-pose debug view); the code before the posture change gives 750 passed, 25 failed with the same failing names. `test_tire_patch_sampler.gd` produced no summary in either run and is not counted. The three scenes start without script errors.
