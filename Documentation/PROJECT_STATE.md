@@ -71,6 +71,11 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 2:** Godot 4.7 headless, one test file per process: 768 passed, 34 failed. Against the Stage 1 run the only difference
+is 9 new passing tests (`test_rider_environment.gd`). The 9-scenario per-step state hash is identical with the adapter attached and sampled
+every step. Five injected defects were each caught. Sampling 64 points: about 0.36 ms with no objects, 0.68 ms with 4, 2.1 ms with 24
+(headless, one CPU, editor binary). `test_tire_patch_sampler.gd` still does not parse.
+
 **Rider intelligence Stage 1:** Godot 4.7 headless, one test file per process. Before the change: 754 passed, 34 failed. After: the same
 outcome for every one of those tests, plus 5 new passing tests (`test_rider_intelligence.gd`). `test_tire_patch_sampler.gd` does not parse
 and is not counted. A per-step SHA-256 of body states, joint targets, gains and pose diagnostics over 9 scripted scenarios is identical before and after.

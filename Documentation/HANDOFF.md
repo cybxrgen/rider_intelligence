@@ -3,23 +3,20 @@
 **Authoritative for:** the last assignment's delivery-time snapshot. Replace this file on each assignment.
 
 ## 1. Assignment
-Perception-driven, task-coupled rider pose generator, in stages. This delivery: Stage 0 (audit, baseline) and Stage 1 (architectural extraction).
+Rider intelligence Stage 2: environmental perception and horizon sampling.
 
 ## 2. Status
-Done on local branch `rider-intelligence-stage1`, from `adaptive-riding-pose` (29728ca). `RiderSteeringPose` is now a facade over
-`rider_state_observer.gd` / `rider_state_snapshot.gd`, `rider_task_planner.gd`, `rider_pose_manifold.gd` / `rider_pose_target.gd` and
-`rider_actuator_scheduler.gd`; `RiderController` gained `register_gain_schedule()` / `apply_gain_schedule()`. Physics untouched.
+Done on local branch `rider-intelligence-stage2`, from the Stage 1 commit c9b2419. New: `Simulation/Rider/rider_environment_provider.gd`,
+`rider_surface_sample.gd`, `rider_trajectory.gd`, `rider_horizon_sampler.gd`, `rider_horizon_profile.gd`;
+`Simulation/Scene/scene_layer_environment_adapter.gd`; `Tests/synthetic_environment_provider.gd`, `Tests/test_rider_environment.gd`.
+Only edit to existing code: the `environment_provider` variable in `rider_steering_pose.gd`.
 
 ## 3. Verification
-VERIFIED (Godot 4.7 stable, headless): identical per-test outcomes (754 passed, 34 failed before and after) plus 5 new passing tests;
-identical per-step state hashes over 9 scenarios including released grips and airborne.
-UNVERIFIED: display, frame time, heap allocations per step (no new containers are created per step by inspection, not measured).
+VERIFIED: results in `PROJECT_STATE.md`. UNVERIFIED: display, the interactive F2 scene, publication of c9b2419 (no remote in this copy).
 
-## 4. Audit notes
-- Update rate: the generator runs once per fixed step (`SimConfig.fixed_timestep`, 1/120 s) from `RiderController.apply_forces()`.
-- The 34 failures predate this work; the previous handoff recorded 31 for an earlier commit. Not investigated.
-- Uploaded tree: 12 files differed from HEAD only in line endings; not committed.
-- No terrain query interface exists (see `ARCHITECTURE.md`).
+## 4. Open
+No trajectory predictor. No scene script constructs the adapter yet. Limitations: `ARCHITECTURE.md`, "Environment perception".
+The 34 test failures predate this work and were not investigated.
 
 ## 5. Next action
-User: review and publish. Then authorize Stage 2.
+User: review and publish. Then authorize Stage 3.
