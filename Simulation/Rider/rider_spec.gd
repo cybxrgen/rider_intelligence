@@ -78,6 +78,8 @@ var peg_ball_z: float = 0.19
 ## apply more than `grip_max_force`; when it has been saturated for `grip_release_time` s, or the hand is `grip_release_distance` m away
 ## from the grip point, the hand lets go (permanently until regrip()). While gripped, the hand-handlebar collision is switched off.
 var grip_max_force: float = 900.0
+## Torque (N m, illustrative) with which a hand holds its orientation on the grip.
+var grip_max_torque: float = 120.0
 var grip_release_time: float = 0.04
 var grip_release_distance: float = 0.10
 
@@ -162,7 +164,7 @@ func validate() -> PackedStringArray:
 	for pair in [["trunk_lean_deg", trunk_lean_deg], ["pelvis_pitch_deg", pelvis_pitch_deg], ["head_pitch_deg", head_pitch_deg]]:
 		if not (is_finite(pair[1]) and pair[1] > -80.0 and pair[1] < 80.0):
 			errors.append("rider %s must be finite and within (-80, 80) degrees (got %s)" % [pair[0], pair[1]])
-	for pair in [["hip_z", hip_z], ["grip_max_force", grip_max_force], ["grip_release_time", grip_release_time],
+	for pair in [["hip_z", hip_z], ["grip_max_force", grip_max_force], ["grip_max_torque", grip_max_torque], ["grip_release_time", grip_release_time],
 			["grip_release_distance", grip_release_distance], ["foot_grip_max_force", foot_grip_max_force], ["foot_grip_release_time", foot_grip_release_time],
 			["foot_grip_release_distance", foot_grip_release_distance], ["ground_friction", ground_friction], ["bike_friction", bike_friction],
 			["activation_distance", activation_distance]]:
@@ -172,6 +174,8 @@ func validate() -> PackedStringArray:
 		errors.append("rider grip_max_force must be > 0 (got %s)" % grip_max_force)
 	if is_finite(foot_grip_max_force) and foot_grip_max_force <= 0.0 or is_finite(foot_grip_release_distance) and foot_grip_release_distance <= 0.0 or is_finite(foot_grip_release_time) and foot_grip_release_time < 0.0:
 		errors.append("rider foot grip force and release distance must be > 0 and release time >= 0")
+	if is_finite(grip_max_torque) and grip_max_torque <= 0.0:
+		errors.append("rider grip_max_torque must be > 0 (got %s)" % grip_max_torque)
 	if is_finite(grip_release_time) and grip_release_time < 0.0:
 		errors.append("rider grip_release_time must be >= 0 (got %s)" % grip_release_time)
 	if is_finite(grip_release_distance) and grip_release_distance <= 0.0:
