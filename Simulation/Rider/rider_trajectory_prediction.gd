@@ -19,9 +19,11 @@ var rear: Trajectory = Trajectory.new()
 var front: Trajectory = Trajectory.new()
 ## Predicted change of the chassis heading from now (rad, + left).
 var headings: PackedFloat64Array = PackedFloat64Array()
-## Error scales across and along the path (m), and confidence in [0, 1]: an empirical estimate of the chance that
-## both contacts are within RiderTrajectoryPredictor.TOLERANCE of the point, under a horizon ceiling. Valid only for
-## manoeuvres like the measured ones; it cannot foresee one that has not started to show in the machine's motion.
+## Error scales across and along the path (m), and confidence in [0, 1]: a HEURISTIC RELIABILITY SCORE, not a calibrated
+## probability. It was fitted towards "both contacts stay within RiderTrajectoryPredictor.TOLERANCE" on a few flat-ground
+## manoeuvres, is wrong in both directions on held-out ones, and carries unfitted penalties and a horizon ceiling.
+## Use it to rank or gate; never multiply it, weight risk by it or read it as a chance. It says nothing about whether
+## the path will actually be followed, or about the environment on it.
 var lateral_sigma: PackedFloat64Array = PackedFloat64Array()
 var confidence: PackedFloat64Array = PackedFloat64Array()
 var along_sigma: PackedFloat64Array = PackedFloat64Array()

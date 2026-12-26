@@ -553,8 +553,56 @@ sampler: a consumer may pass `prediction.rear` or `.front` to `RiderHorizonSampl
   the horizontal velocity along its own direction (kinematic, so no gravity term), 0.2 s low-pass, held for at most 2 s, never past a stop.
 - **Fallback.** Acceleration that is warming up (0.4 s), non-finite, above 15 m/s^2 or noisy gives constant speed (`acceleration_used = false`).
 - **Validity** says whether there is a prediction at all: invalid state, below 1 m/s, airborne, fallen, or sliding (including backwards)
-  give empty paths. **Confidence** says how much to trust a valid one: an estimate that both contacts stay within 0.5 m, fitted on the tuning
-  manoeuvres, capped at 0.5 at 2 s and 0.25 beyond. The lifted-wheel, unsettled-filter and constant-speed penalties are not fitted.
+  give empty paths. **Confidence** is a heuristic reliability score, not a calibrated probability (rank or gate with it, never multiply it):
+  fitted towards both contacts staying within 0.5 m on the tuning manoeuvres, capped at 0.5 at 2 s and 0.25 beyond. The lifted-wheel, unsettled-filter and constant-speed penalties are not fitted.
   Consumers must check `is_usable()`, then `confidence_at(t)`; `horizon` is the covered time (shorter when stopping).
 - **Cost and rate.** Read once per completed step (filters), predict on demand, for example at 10 Hz. Median 13 us read, 124 us predict
   (one CPU, headless). The debug scene samples through `RiderMotionTap`, a force provider that applies no force.
+
+### Environment and trajectory integration (rider intelligence Stage 3B0 audit)
+Path from measured motion to an upcoming bump. Solid arrows exist and are read-only; dashed parts are proposed and **not implemented**.
+
+```mermaid
+flowchart TD
+  M[Motorcycle bodies] --> R[RiderMotionReader, every step] --> P[RiderTrajectoryPredictor, about 10 Hz]
+  P --> T[RiderTrajectoryPrediction: rear and front paths, times, confidence]
+  T --> S[RiderHorizonSampler: one column per point]
+  A[SceneLayerEnvironmentAdapter] -->|RiderEnvironmentProvider.query| S
+  S --> H[RiderHorizonProfile]
+  T -.-> E[proposed: segment query over a tyre-width corridor]
+  A -.-> E
+  E -.-> N[proposed: bump encounter, front and rear entry and exit times, height, status]
+  N -.-> K[proposed: bump task, references only]
+  K -.-> Q[RiderTaskPlanner / RiderPoseManifold -> actuators -> physics]
+```
+
+Findings (measured with `Tools/rider_bump_baseline.gd`, flat ground, 0.05 m x 0.5 m bump):
+- **Timing is good enough, late.** For lead times up to 1.5 s the predicted arrival of a contact at the toe is within 35 ms of the measured first tyre load at 5, 8 and 12 m/s. From 1.5 to
+  2.2 s it is up to 0.24 s wrong and some predictions miss the bump. The tyre touches 8 to 25 ms before its contact point reaches the toe.
+- **Height is not measured.** The sampled peak was 0.012 to 0.050 m for a true 0.05 m. `Feature.height_change` is the difference between two neighbouring samples, not the obstacle height.
+- **Detection by points fails with speed.** Point spacing is 0.25 m at 5 and 8 m/s, 0.38 m at 12, 0.63 m at 20, 0.95 m at 30. Over all sampling phases the 0.5 m bump is always hit up to 12 m/s,
+  missed in 21 % at 20 m/s and 47 % at 30 m/s; the worst sampled peak is 49 % of true height at 8 m/s and 24 % at 12. Beyond 64 points the spacing keeps growing with speed.
+- **No width.** Each path is a line. The tyres are 0.12 m (front) and 0.18 m (rear) wide, so an object beside the line but under the tyre is not seen.
+- **Unknown is not clear.** UNSUPPORTED, INVALID_*, NO_SURFACE and UNCERTAIN samples, an incomplete horizon, or an unusable prediction must give "unknown", never "no bump".
+
+**Decision proposed: segment intersection, not adaptive point sampling.** A new provider query takes a plan-view segment and half-width and returns the covered interval(s) and maximum height of
+each solid (exact for the convex ramps and boxes; UNSUPPORTED for balls and cones). Adaptive refinement cannot recover an obstacle that the coarse pass missed.
+
+### Bump task design (proposed for Stage 3B; not implemented)
+**Inputs.** Per encounter: source id, front and rear entry and exit times, height, length, status (KNOWN / UNKNOWN), age; prediction validity; rider snapshot. Confidence may only rank or gate.
+**Acceptance gate.** Usable prediction, KNOWN status, same source in 3 consecutive predictions with entry times within 50 ms, age <= 0.2 s, lead <= 1.5 s, and at least 0.35 s left (the existing
+pelvis lift takes 0.3 s to rise). A later or less certain encounter gets no anticipation.
+**One compound event.** Front and rear hit 0.19 s apart at 8 m/s and 0.13 s at 12 m/s, too close for two full cycles. With `tf` / `tr` the front and rear entry times:
+
+| Phase | Entry -> exit | Whole-body references (bounded, blended) |
+|---|---|---|
+| APPROACH | gate passed -> `tf` - 0.35 s | unchanged; gaze may move to the feature |
+| PRELOAD | -> `tf` - 0.15 s | slight hip and knee flexion, pelvis down up to 0.015 m, feet on pegs |
+| UNWEIGHT | -> `tf` | pelvis rises 0.02 to 0.035 m off the seat through leg extension; elbows soften |
+| ABSORB | -> rear exit + 0.05 s | pelvis holds height in the world while the machine rises (hips, knees, ankles flex, then extend after each wheel); torso pitch and head held level; arms follow the bar with bounded hand force |
+| RECOVER | 0.5 s | blend to the normal posture, pelvis returns to the seat without a step change |
+
+**Fallbacks.** Before UNWEIGHT: an unusable or stale prediction, UNKNOWN status or a path that no longer crosses the source blends back to IDLE over 0.3 s. From `tf` - 0.1 s: commit and finish on
+timing, so the rider is not reversed mid-impact. No measured wheel disturbance by `tr` + 0.2 s: RECOVER. A second accepted source during ABSORB or RECOVER extends ABSORB; it does not restart
+PRELOAD. The predicted path is never assumed followed: every new prediction re-times or withdraws the event. Amplitude scales with measured-geometry height and a gate-derived blend in [0, 1],
+never with confidence as a probability. Head and gaze stay a reference like every other segment; no body pose or velocity is written and no force is applied.
