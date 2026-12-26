@@ -71,6 +71,9 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 3B-a:** Godot 4.7.2 headless, one test file per process: 799 passed, 35 failed (the 34 of the previous run plus the new mandatory timing test `test_i`); `test_tire_patch_sampler.gd` does not parse; `test_rider_steering_pose.gd` run separately (over 120 s here).
+Rendered once under Xvfb (OpenGL): the F8 overlay draws.
+
 **Rider intelligence Stage 3B0:** Godot 4.7.2 headless, one test file per process: 790 passed, 34 failed; `test_tire_patch_sampler.gd` does not parse.
 The only simulator source change is comment text. Not run: anything graphical.
 
@@ -323,6 +326,21 @@ Limitations:
 - Confidence is a heuristic reliability score, not a calibrated probability.
 - The predictor is not validated on ramps; on the 0.05 m bump only arrival time was checked (below). The parameters are unchanged and must not be retuned on the held-out set.
 
+### Encounter estimation (rider intelligence Stage 3B-a; VERIFIED headless, `Tests/encounter_eval/`)
+Read only. 0.05 m bump, five approach phases at 5, 8 and 12 m/s; error = predicted minus first tyre load on the ramp.
+
+| Lead | Observations | Over 40 ms | Worst front at 5 / 8 / 12 m/s | Worst rear at 5 / 8 / 12 m/s |
+|---|---|---|---|---|
+| up to 1.0 s | 299 | 0 | 22 / 20 / 19 ms | 38 / 25 / 21 ms |
+| 1.0 to 1.5 s | 150 | 20 | 64 / 44 / 42 ms | 40 / 46 / 38 ms |
+
+- **The 40 ms requirement to 1.5 s is NOT met.** Errors beyond it are early predictions, mostly front at 5 m/s. The frozen predictor's arrival time is the likely cause (inferred; not isolated).
+- With the bump reached 2.0 s after launch, errors reach 147 ms at 1.0 to 1.5 s and 56 ms below 1.0 s: accuracy depends on the machine having settled.
+- Height and edge errors on KNOWN observations: at most 5 mm. Beyond 1.5 s the bump is often cut off by the path end (reported UNKNOWN) or missed.
+- One of 18 runs gave the obstacle a second identity.
+- Cost per observation, this container, curved path: 0.4 / 0.9 / 2.5 ms median (p95 0.5 / 1.0 / 3.4) with 2 / 12 / 24 objects beside the path; 1.2 / 10.0 / 12.7 ms (p95 1.8 / 11.8 / 14.1) with
+  them in it (6 to 35 intersections). At 10 Hz that is acceptable on average, but many solids in the path exceed one 8.3 ms step. No object growth; each call allocates transient polygons and records.
+
 ### Bump baseline without anticipation (rider intelligence Stage 3B0; VERIFIED headless, `Tests/bump_baseline/`)
 0.05 m x 0.5 m static bump, dt 1/120, 10 iterations, one run at the reference phase; "flat" is the same window with no bump. Setup: `TESTING.md`.
 
@@ -339,5 +357,5 @@ Limitations:
 - 0.08 m at 12 m/s: a hand releases and the rider rolls about 2 rad relative to upright (chassis lean metric); outside the usable envelope.
 - Hub lift exceeds the bump height. Ground and ramp tyre patches can both carry load in the same step (1 to 4 steps per wheel per crossing), which would add stiffness at the edges; whether that causes
   the excess over suspension dynamics is UNVERIFIED.
-- Missing for bump anticipation: segment environment query, encounter estimate with status and age, bump task, suspension and wheel telemetry in the rider snapshot (to re-time on contact),
+- Missing for bump anticipation: bump task, suspension and wheel telemetry in the rider snapshot (to re-time on contact),
   a unilateral foot support (the peg grip can pull, so loss of foot support cannot occur and is only visible as negative vertical force).

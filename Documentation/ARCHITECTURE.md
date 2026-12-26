@@ -559,34 +559,33 @@ sampler: a consumer may pass `prediction.rear` or `.front` to `RiderHorizonSampl
 - **Cost and rate.** Read once per completed step (filters), predict on demand, for example at 10 Hz. Median 13 us read, 124 us predict
   (one CPU, headless). The debug scene samples through `RiderMotionTap`, a force provider that applies no force.
 
-### Environment and trajectory integration (rider intelligence Stage 3B0 audit)
-Path from measured motion to an upcoming bump. Solid arrows exist and are read-only; dashed parts are proposed and **not implemented**.
+### Environment and trajectory integration (rider intelligence Stage 3B-a)
+Everything here reads only; no rider or physics code consumes it. The bump task below remains unimplemented.
 
 ```mermaid
 flowchart TD
-  M[Motorcycle bodies] --> R[RiderMotionReader, every step] --> P[RiderTrajectoryPredictor, about 10 Hz]
-  P --> T[RiderTrajectoryPrediction: rear and front paths, times, confidence]
-  T --> S[RiderHorizonSampler: one column per point]
-  A[SceneLayerEnvironmentAdapter] -->|RiderEnvironmentProvider.query| S
-  S --> H[RiderHorizonProfile]
-  T -.-> E[proposed: segment query over a tyre-width corridor]
-  A -.-> E
-  E -.-> N[proposed: bump encounter, front and rear entry and exit times, height, status]
+  M[Motorcycle bodies] --> R[RiderMotionReader] --> P[RiderTrajectoryPredictor, 10 Hz] --> T[front and rear paths]
+  T --> E[RiderEnvironmentEncounterEstimator]
+  A[SceneLayerEnvironmentAdapter] -->|query_segment| E
+  E --> N[RiderEncounter events + horizon status]
   N -.-> K[proposed: bump task, references only]
-  K -.-> Q[RiderTaskPlanner / RiderPoseManifold -> actuators -> physics]
 ```
 
-Findings (measured with `Tools/rider_bump_baseline.gd`, flat ground, 0.05 m x 0.5 m bump):
-- **Timing is good enough, late.** For lead times up to 1.5 s the predicted arrival of a contact at the toe is within 35 ms of the measured first tyre load at 5, 8 and 12 m/s. From 1.5 to
-  2.2 s it is up to 0.24 s wrong and some predictions miss the bump. The tyre touches 8 to 25 ms before its contact point reaches the toe.
-- **Height is not measured.** The sampled peak was 0.012 to 0.050 m for a true 0.05 m. `Feature.height_change` is the difference between two neighbouring samples, not the obstacle height.
-- **Detection by points fails with speed.** Point spacing is 0.25 m at 5 and 8 m/s, 0.38 m at 12, 0.63 m at 20, 0.95 m at 30. Over all sampling phases the 0.5 m bump is always hit up to 12 m/s,
-  missed in 21 % at 20 m/s and 47 % at 30 m/s; the worst sampled peak is 49 % of true height at 8 m/s and 24 % at 12. Beyond 64 points the spacing keeps growing with speed.
-- **No width.** Each path is a line. The tyres are 0.12 m (front) and 0.18 m (rear) wide, so an object beside the line but under the tyre is not seen.
-- **Unknown is not clear.** UNSUPPORTED, INVALID_*, NO_SURFACE and UNCERTAIN samples, an incomplete horizon, or an unusable prediction must give "unknown", never "no bump".
+**Segment query.** `RiderEnvironmentProvider.query_segment(from, to, half_width, y_min, y_max, time, out)`: every solid meeting the plan-view rectangle and height range, as intervals with entry and exit
+distance, entry height, top, bottom, lateral extent, source id, surface, motion, status and confidence (`RiderSegmentResult`). The base answers UNSUPPORTED. The SceneLayer adapter is exact for
+boxes and ramps: each face is clipped to the corridor, which is unbounded in height, so the clipped polygons hold every extreme point. Balls and cones are returned as UNSUPPORTED intervals from
+their bounding sphere. Movable solids are UNCERTAIN at a later time or while moving. `begin_sweep` / `end_sweep` cull once per observation.
 
-**Decision proposed: segment intersection, not adaptive point sampling.** A new provider query takes a plan-view segment and half-width and returns the covered interval(s) and maximum height of
-each solid (exact for the convex ramps and boxes; UNSUPPORTED for balls and cones). Adaptive refinement cannot recover an obstacle that the coarse pass missed.
+**Estimator.** Path points are joined into chords while within 1 mm; each chord is queried with the tyre half-width (front 0.06 m, rear 0.09 m), lengthened by the wedge left at a turn. Solids closer
+than 0.05 m along a path form one obstacle; front and rear obstacles sharing a source form one event. Times are absolute simulation times interpolated from the path's time-distance pairs. A tyre
+touches an edge before its contact point by sqrt(r^2 - (r - d - h)^2) (radius r, static deflection d from the ground tyre patch, edge height h). Exit times assume a ground-level exit edge.
+
+**Status rules.** An event is KNOWN only if every solid in it is VALID, the query was complete, the entry is on the path and the obstacle does not reach the path's end. The horizon is CLEAR only when
+everything was queried and empty, and only along the predicted path; unsupported, uncertain or moving geometry, missing ground or provider, overflow, or a stale or unusable prediction give
+UNKNOWN. `accepted()` also requires an age of at most 0.2 s. `observations` counts consecutive observations whose absolute entry times agree within 50 ms (a future consumer requires three).
+Identity follows shared sources and a compatible time; a passed wheel is kept as `held`, and an event missed by the path is remembered, unexposed, for 0.35 s.
+
+**Limits.** The path is a prediction: `lateral_sigma` is reported, the corridor is not widened by it. Steps, holes, slopes of the ground itself, balls and cones are not described.
 
 ### Bump task design (proposed for Stage 3B; not implemented)
 **Inputs.** Per encounter: source id, front and rear entry and exit times, height, length, status (KNOWN / UNKNOWN), age; prediction validity; rider snapshot. Confidence may only rank or gate.

@@ -1,0 +1,86 @@
+[
+ {
+  "curvature": 0.0,
+  "events": 0,
+  "intersections": 0,
+  "median_us": 629,
+  "object_growth": 0,
+  "objects": 2,
+  "p95_us": 766,
+  "placement": "beside",
+  "segment_queries": 2,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 0,
+  "intersections": 0,
+  "median_us": 413,
+  "object_growth": 0,
+  "objects": 2,
+  "p95_us": 519,
+  "placement": "beside",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 0,
+  "intersections": 0,
+  "median_us": 901,
+  "object_growth": 0,
+  "objects": 12,
+  "p95_us": 1028,
+  "placement": "beside",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 0,
+  "intersections": 0,
+  "median_us": 2523,
+  "object_growth": 0,
+  "objects": 24,
+  "p95_us": 3364,
+  "placement": "beside",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 2,
+  "intersections": 6,
+  "median_us": 1183,
+  "object_growth": 0,
+  "objects": 2,
+  "p95_us": 1847,
+  "placement": "in path",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 12,
+  "intersections": 34,
+  "median_us": 9975,
+  "object_growth": 0,
+  "objects": 12,
+  "p95_us": 11792,
+  "placement": "in path",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ },
+ {
+  "curvature": 0.02,
+  "events": 13,
+  "intersections": 35,
+  "median_us": 12682,
+  "object_growth": 0,
+  "objects": 24,
+  "p95_us": 14068,
+  "placement": "in path",
+  "segment_queries": 64,
+  "static_memory_growth_bytes": 7592
+ }
+]

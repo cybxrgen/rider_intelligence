@@ -164,7 +164,9 @@ Each case reports min, max, mean, RMS, p05 and p95 per column. `*_ay` is the one
 acceptance. Loads are constraint and contact impulses / dt acting on the rider (`peg_*_load`: foot grip plus peg contact). Hip angle is the rotation magnitude from the build
 pose; knee and elbow angles are hinge coordinates from the build pose.
 
-### Proposed acceptance criteria for a Stage 3B candidate (not yet agreed)
+### Acceptance criteria for a Stage 3B candidate (agreed with the Stage 3B-a assignment)
+Acceleration "peak" means the **absolute** peak, max(|min|, |max|) (`abs_peak`); summaries keep the signed `min` and `max`. Figures are from `Tests/bump_baseline_3ba/`, the same experiment with signed
+per-foot vertical force (`peg_r_vertical`, `peg_l_vertical`) and `abs_peak` added; its older columns are bit-identical to `Tests/bump_baseline/`, which is kept unchanged.
 Gate speeds 5 and 8 m/s. 12 m/s and the 0.08 m bump are report-only: at 12 m/s the peak depends on phase and solver settings (more than 3 times), and 0.08 m at 12 m/s throws the
 baseline rider (a hand releases). Improvement is judged on the median of the five phase runs at 0.05 m; the baseline spread is up to 12 % between phases and about 15 % between solver settings.
 
@@ -172,7 +174,9 @@ baseline rider (a hand releases). Improvement is judged on the median of the fiv
 |---|---|---|
 | Pelvis `ay50` peak (m/s^2), 25 % less | 6.78 -> <= 5.1 | 8.73 -> <= 6.5 |
 | Pelvis `ay50` RMS, 20 % less | 1.70 -> <= 1.36 | 2.37 -> <= 1.90 |
-| Torso `ay50` peak, 15 % less | 4.89 -> <= 4.15 | 5.83 -> <= 4.95 |
+| Torso `ay50` peak, 15 % less | 6.37 -> <= 5.41 | 6.60 -> <= 5.61 |
+
+The torso's largest excursion is downward. Its phase spread at 8 m/s (5.63 to 7.64) is as large as the required 15 %, so a torso pass at 8 m/s alone is weak evidence.
 
 The same direction of change must appear at dt 1/240 and at 40 iterations. No phase may have a pelvis peak above the baseline median + 10 %. Head `ay50` RMS must not exceed
 the worst baseline phase. At 0.03 m no acceleration metric may be more than 10 % worse (add phase runs for this height first).
@@ -181,12 +185,20 @@ Hard limits, every gate run at the reference solver settings (baseline at 0.03 a
 reaches 472 N, so the sensitivity runs are judged on direction of change only):
 - No grip release, numerical fault, rejected step or actuator fault; no rider contact other than seat and pegs; no saturated actuator.
 - Hand force <= the smaller of 450 N (half the grip cap) and 1.15 x the worst baseline phase; hand torque <= 12 Nm (baseline <= 6.3, cap 120).
-- Vertical foot force never below 0 (the foot grip is bilateral, so a negative value is the peg pulling the rider down). Peg load peak <= 1.25 x and seat load peak <= 1.0 x the worst baseline phase.
+- Vertical force of EACH foot, signed, never below 0 (the foot grip is bilateral, so a negative value is the peg pulling the rider down). Peg load peak <= 1.25 x and seat load peak <= 1.0 x the worst baseline phase.
 - Hinge joints stay 0.1 rad inside their limits; joint target error peaks <= 1.5 x the baseline bump run.
 - Motorcycle against the baseline bump run: roll excursion <= +0.02 rad, pitch range <= 1.15 x, speed loss <= 1.15 x, wheel airtime <= +17 ms.
 - With no bump, or no accepted encounter, the run is bit-identical to the baseline (same digest).
 
 Minimum foot load and minimum pelvis travel are deliberately not objectives.
+
+## Encounter estimation (rider intelligence Stage 3B-a)
+`Tests/test_rider_encounter.gd` (fixture `Tests/encounter_rig.gd`): ramp height within 5 mm and edges within 20 mm; 0.05 m objects inside and outside each tyre corridor; a 0.05 m obstacle between
+path points at 30 m/s; rotated boxes and ramps against a 5 mm column-sampling oracle; adjacent and separate solids; every unknown, stale and unsupported case; identity; bit-identical twin world.
+`test_h` checks arrival timing to 1.0 s of lead. **`test_i` is the mandatory 40 ms limit to 1.5 s and FAILS at this revision**; it is kept failing rather than relaxed.
+
+`Tools/rider_encounter_eval.gd` runs the bump experiment at 5, 8 and 12 m/s, five approach phases plus one 2.0 s approach (inside the launch transient), and judges every 10 Hz observation
+against the first load on a ramp tyre patch; `--cost` measures query cost. Output: `Tests/encounter_eval/`.
 
 ## M3 Stage 3A.1 muscle tests
 - `test_rider_muscle_hardening.gd` (9 tests): request limit against envelope, envelope bound including reversals, controller ratio, no stale capacity, range boundaries, full-range sweep, reset state, replay (tolerance 5e-3 rad), PD unaffected.
