@@ -71,6 +71,10 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Perception debug view and test scene:** Godot 4.7.2 headless, one test file per process: 773 passed, 34 failed. Per test the only difference
+from a baseline run on the Stage 2 commit is 5 new passing tests (`test_rider_perception_debug.gd`). The scene was inspected from screenshots
+under Xvfb (software renderer), not used interactively. `test_tire_patch_sampler.gd` still does not parse.
+
 **Rider intelligence Stage 2:** Godot 4.7 headless, one test file per process: 768 passed, 34 failed. Against the Stage 1 run the only difference
 is 9 new passing tests (`test_rider_environment.gd`). The 9-scenario per-step state hash is identical with the adapter attached and sampled
 every step. Five injected defects were each caught. Sampling 64 points: about 0.36 ms with no objects, 0.68 ms with 4, 2.1 ms with 24
