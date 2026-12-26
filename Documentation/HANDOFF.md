@@ -1,23 +1,20 @@
 # Handoff
 
-**Authoritative for:** the last assignment's delivery-time snapshot. Replace this file on each assignment.
-
 ## 1. Assignment
-Consolidate rider intelligence Stage 2 before Stage 3A (same assignment also authorizes Stage 3A as a separate checkpoint; not Stage 3B).
+Complete and validate rider intelligence Stage 3A (motorcycle trajectory prediction). Stage 3B is not authorized.
 
 ## 2. Status
-Done on local branch `rider-intelligence-stage2-consolidation`, from `ef621b7`. VERIFIED history: Stage 2 is commit `3d603bb`; the
-interactive diagnostic scene is `ef621b7`, its direct child, which adds files and documentation only. No remote is configured, so
-publication status was not observable here. Added: an identity test for the scene, `Tools/rider_perception_profile.gd`, the Stage 2
-limitations in `PROJECT_STATE.md`. No simulator code changed.
+Done on local branch `rider-intelligence-stage3a`, from the merge of Stage 2 consolidation (`487b396`). The unfinished work was recovered
+from a text snapshot (six new files; all other files in it matched `main`), then completed: yaw and acceleration filters, fitted confidence,
+front and rear metrics, tests and prediction overlay in `Scenes/rider_perception_test.tscn` ([F7]).
 
 ## 3. Verification
-VERIFIED: suite results and measurements in `PROJECT_STATE.md`. The scene calls the real sampler and SceneLayer adapter (code read and test).
-UNVERIFIED: graphical and hands-on use of the scene.
-Observation: the uploaded working tree differed from `ef621b7` only in line endings; it was not modified.
+VERIFIED, Godot 4.7.2 headless, one test file per process: 790 passed, 34 failed; `test_tire_patch_sampler.gd` does not parse. A run of
+`487b396` gave 774 passed with the same 34 failures. The 16 new tests are `test_rider_trajectory.gd`. The overlay was checked in a rendered
+screenshot under a virtual display, not interactively.
 
 ## 4. Open
-The 34 test failures predate this work and were not investigated.
+Prediction limitations: `PROJECT_STATE.md`. The 0.5 m confidence tolerance is the implementer's choice.
 
 ## 5. Next action
-User: apply and publish. Then review rider intelligence Stage 3A, delivered as the next commit on top of this one.
+User: review, try the overlay interactively, apply and publish.
