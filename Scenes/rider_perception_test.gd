@@ -4,7 +4,7 @@ extends "res://Scenes/motorcycle_test.gd"
 ## The rider does not consume any of it yet (RiderSteeringPose.environment_provider is set but never read).
 ##
 ## Starts PAUSED. Extra keys: F6 overlay, T freeze / follow the probe path, Z / X bend it left / right, 3 straighten, [ / ] point spacing,
-## 4 overhead / chase camera, 5 restore the course, 6 push the sliding box (the one deliberate write to a body: a test stimulus).
+## F8 obstacle encounters (Stage 3B-a), 4 overhead / chase camera, 5 restore the course, 6 push the sliding box (the one deliberate write to a body: a test stimulus).
 
 const Sampler = preload("res://Simulation/Rider/rider_horizon_sampler.gd")
 const Trajectory = preload("res://Simulation/Rider/rider_trajectory.gd")
@@ -29,10 +29,16 @@ const COURSE: Array = [
 ]
 const MotionTap = preload("res://Simulation/Debug/rider_motion_tap.gd")
 const PredictionView = preload("res://Simulation/Debug/rider_prediction_view.gd")
+const Estimator = preload("res://Simulation/Rider/rider_environment_encounter_estimator.gd")
+const EncounterView = preload("res://Simulation/Debug/rider_encounter_view.gd")
 
 var motion_tap = null
 var prediction_view: PredictionView = PredictionView.new()
 var prediction_visible: bool = true
+var estimator: Estimator = Estimator.new()
+var encounter_view: EncounterView = EncounterView.new()
+var encounters_visible: bool = true
+var _estimated_step: int = -1
 var sampler: Sampler = Sampler.new()
 var probe: Trajectory = Trajectory.new()
 var environment_adapter = null
@@ -49,6 +55,7 @@ func _ready() -> void:
 	super._ready()
 	add_child(perception_view)
 	add_child(prediction_view)
+	add_child(encounter_view)
 	var layer: CanvasLayer = CanvasLayer.new()
 	_panel.position = Vector2(12, 40)
 	_panel.add_theme_font_size_override("font_size", 14)
@@ -73,6 +80,12 @@ func _build_scenario() -> void:
 		pose.environment_provider = environment_adapter
 	motion_tap = MotionTap.new(assembly)
 	world.add_force_provider(motion_tap)  # applies no force; samples the motion once per step
+	estimator.reset()
+	_estimated_step = -1
+	var config = assembly.config
+	for pair in [[estimator.front_footprint, config.front_wheel_radius, config.front_wheel_width], [estimator.rear_footprint, config.rear_wheel_radius, config.rear_wheel_width]]:
+		pair[0].radius = pair[1]
+		pair[0].half_width = pair[2] * 0.5
 
 
 func load_course() -> void:
@@ -123,6 +136,10 @@ func _update_perception() -> void:
 	prediction_view.visible = overlay_visible and prediction_visible
 	if prediction_view.visible:
 		prediction_view.draw(motion_tap)
+	_update_encounters()
+	encounter_view.visible = overlay_visible and encounters_visible
+	if encounter_view.visible:
+		encounter_view.draw(estimator, world.simulation_time)
 	if not overlay_visible:
 		return
 	var pose = _steering_pose()
@@ -144,7 +161,36 @@ func _update_perception() -> void:
 	text += "[W/S] throttle/brake  [A/D] steer  [Space] pause  [N] step  [R] reset  [F2] scene editor  [F3] physics debug"
 	if prediction_visible:
 		text += "\n\n" + _prediction_report()
+	if encounters_visible:
+		text += "\n\n" + _encounter_report()
 	_panel.text = text
+
+
+## Once per new 10 Hz prediction of the motion tap. Read only.
+func _update_encounters() -> void:
+	if motion_tap.predictions.is_empty() or motion_tap.predictions.back().step == _estimated_step:
+		return
+	_estimated_step = motion_tap.predictions.back().step
+	var observed: float = world.simulation_time - (motion_tap.steps - 1 - _estimated_step) * world.config.fixed_timestep
+	for pair in [[assembly.front_wheel_contact, estimator.front_footprint], [assembly.rear_wheel_contact, estimator.rear_footprint]]:
+		if pair[0] != null and pair[0].has_method("max_penetration") and pair[0].is_touching():
+			pair[1].deflection = pair[0].max_penetration()
+	estimator.update(environment_adapter, motion_tap.predictor.prediction, observed, observed)
+
+
+func _encounter_report() -> String:
+	var names: Array = ["UNKNOWN (not certified clear)", "clear along the predicted path", "obstacles ahead"]
+	var text: String = "[F8] ENCOUNTERS (Stage 3B-a): %s\n" % names[estimator.status_at(world.simulation_time)]
+	for e in estimator.events:
+		text += "#%d %s  front %s  rear %s  height %.3f m%s\n" % [e.id, "KNOWN" if e.status == 0 else "UNKNOWN",
+			_in(e.front), _in(e.rear), e.height, "" if e.reasons.is_empty() else "  (" + ", ".join(e.reasons) + ")"]
+	return text
+
+
+func _in(wheel) -> String:
+	if not wheel.present:
+		return "-"
+	return "passed" if wheel.held else ("%.2f s" % (wheel.entry_time - world.simulation_time) if wheel.entry_time >= 0.0 else "beyond path")
 
 
 func _prediction_report() -> String:
@@ -182,6 +228,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				overlay_visible = not overlay_visible
 			KEY_F7:
 				prediction_visible = not prediction_visible
+			KEY_F8:
+				encounters_visible = not encounters_visible
 			KEY_T:
 				frozen = not frozen
 			KEY_Z:

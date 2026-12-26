@@ -165,6 +165,8 @@ func _run(speed: float, height: float, dt: float, iterations: int, approach: flo
 				if c.contact_active and c.collider_name == "peg_" + s:
 					foot_force += (c.world_normal() * c.normal_impulse() + c.friction_impulse_world()) / dt
 			row["peg_%s_load" % s] = foot_force.length()
+			# Signed: > 0 the peg holds the rider up, < 0 the bilateral foot grip pulls him down.
+			row["peg_%s_vertical" % s] = foot_force.y
 			peg_vertical += foot_force.y
 		for c in rider.contacts:
 			if not c.contact_active or c.collider_name.begins_with("peg"):
@@ -253,7 +255,7 @@ func _stats(values: Array) -> Dictionary:
 		sum += v
 		squares += v * v
 	var n: int = values.size()
-	return {"min": sorted[0], "max": sorted[n - 1], "mean": sum / n, "rms": sqrt(squares / n),
+	return {"min": sorted[0], "max": sorted[n - 1], "abs_peak": maxf(absf(sorted[0]), absf(sorted[n - 1])), "mean": sum / n, "rms": sqrt(squares / n),
 		"p05": sorted[int(0.05 * (n - 1))], "p95": sorted[int(0.95 * (n - 1))]}
 
 
