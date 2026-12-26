@@ -34,7 +34,7 @@ var max_lean: float = 1.1
 var max_sideslip: float = 0.35
 
 # ---- Confidence: fitted on the tuning manoeuvres only (Tests/prediction_scenarios.gd), 8 to 25 m/s, flat ground ----
-## Target of the fit: the chance that both wheel contacts stay within this horizontal distance (m).
+## Target of the fit: both wheel contacts staying within this horizontal distance (m). The result is a heuristic score, not a probability.
 const TOLERANCE: float = 0.5
 var sigma_reference: float = 1.424
 var sigma_exponent: float = 1.759

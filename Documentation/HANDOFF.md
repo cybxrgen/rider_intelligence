@@ -1,20 +1,19 @@
 # Handoff
 
 ## 1. Assignment
-Complete and validate rider intelligence Stage 3A (motorcycle trajectory prediction). Stage 3B is not authorized.
+Rider intelligence Stage 3B0: bump anticipation design and physical validation baseline. No controller implementation.
 
 ## 2. Status
-Done on local branch `rider-intelligence-stage3a`, from the merge of Stage 2 consolidation (`487b396`). The unfinished work was recovered
-from a text snapshot (six new files; all other files in it matched `main`), then completed: yaw and acceleration filters, fitted confidence,
-front and rear metrics, tests and prediction overlay in `Scenes/rider_perception_test.tscn` ([F7]).
+Done on local branch `rider-intelligence-stage3b0`, from the Stage 3A commit `4e93dc5` (head of PR #7, open and unmerged at delivery). Audit and task design: `ARCHITECTURE.md`; experiment and
+proposed criteria: `TESTING.md`; baseline and risks: `PROJECT_STATE.md`; next assignment: `PHASE_PLAN.md`; logs: `Tests/bump_baseline/`. Confidence semantics clarified in comments and docs.
 
 ## 3. Verification
-VERIFIED, Godot 4.7.2 headless, one test file per process: 790 passed, 34 failed; `test_tire_patch_sampler.gd` does not parse. A run of
-`487b396` gave 774 passed with the same 34 failures. The 16 new tests are `test_rider_trajectory.gd`. The overlay was checked in a rendered
-screenshot under a virtual display, not interactively.
+VERIFIED, Godot 4.7.2 headless: the baseline tool ran all cases; a repeat case is bit-identical; 790 passed, 34 failed, one file not parsing, the counts the Stage 3A handoff reports.
+UNVERIFIED: the cause of hub lift above bump height; anything graphical; whether any reference-only motion can meet the proposed thresholds.
+REPORTED (Stage 3A, not re-run): the predictor's held-out figures.
 
 ## 4. Open
-Prediction limitations: `PROJECT_STATE.md`. The 0.5 m confidence tolerance is the implementer's choice.
+Acceptance thresholds are proposals. Results depend on dt and iteration count. 12 m/s is not usable as a gate.
 
 ## 5. Next action
-User: review, try the overlay interactively, apply and publish.
+User: review, apply and publish; agree or change the criteria before authorizing Stage 3B-a.

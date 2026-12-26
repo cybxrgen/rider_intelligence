@@ -144,6 +144,50 @@ Known, not caused by Stage 2 (same result on the unmodified upload): `Tests/test
 - `Tools/rider_prediction_eval.gd` (not a test): `-- --set=tuning|held_out [--cache=<file>] [--csv=<file>]`. Parameters are chosen on the
   tuning set only (`Tests/prediction_scenarios.gd`); report the held-out set, per manoeuvre, never pooled only.
 
+## Stationary bump experiment (rider intelligence Stage 3B0; not a test)
+`Tools/rider_bump_baseline.gd` measures the rider with no anticipation. `godot --headless --path . --script res://Tools/rider_bump_baseline.gd -- --out=res://Tests/bump_baseline --speed=5`
+(then 8 and 12; about 80 s each on one CPU). The committed output is in `Tests/bump_baseline/` (`.gdignore` keeps Godot from importing the CSVs).
+
+| Item | Setting |
+|---|---|
+| Ground and bump | Flat plane y = 0. Two static ramps back to back: triangular section, 0.25 m up and 0.25 m down, 2.0 m wide, friction as the ground, centred on x = 0. Heights 0.03, 0.05 (reference), 0.08 m. Ramps, not boxes: boxes are dynamic and meet a wheel rigidly |
+| Motorcycle | `MotorcyclePrototype.config_with_patches()`, neutral, no throttle, brake or steering input (the rider's lean loop still steers) |
+| Rider | `RiderBuilder.build()` defaults: PD actuators, steering pose on, elbow muscle off, grips on hands and feet |
+| Solver | dt 1/120 s, 10 iterations (reference); sensitivity at dt 1/240 and at 40 iterations |
+| Start | Every body at 5, 8 or 12 m/s along -Z, wheels spinning to match, build pose |
+| Timing | Toe placed where the front contact arrives after 3.0 s (phase runs: 2.90, 2.95, 3.05, 3.10 s); run length 5.5 s |
+| Environment prediction | `RiderTrajectoryPredictor` defaults at 10 Hz, sampled by `RiderHorizonSampler` through `SceneLayerEnvironmentAdapter` (read only; nothing feeds the rider) |
+| Control run | Same speed and solver settings with no bump, read over the same window |
+| Window | 0.2 s before the front reaches the toe to 1.0 s after the rear leaves the bump |
+
+Each case reports min, max, mean, RMS, p05 and p95 per column. `*_ay` is the one-step velocity difference; `*_ay50` its 50 ms average and the only acceleration used for
+acceptance. Loads are constraint and contact impulses / dt acting on the rider (`peg_*_load`: foot grip plus peg contact). Hip angle is the rotation magnitude from the build
+pose; knee and elbow angles are hinge coordinates from the build pose.
+
+### Proposed acceptance criteria for a Stage 3B candidate (not yet agreed)
+Gate speeds 5 and 8 m/s. 12 m/s and the 0.08 m bump are report-only: at 12 m/s the peak depends on phase and solver settings (more than 3 times), and 0.08 m at 12 m/s throws the
+baseline rider (a hand releases). Improvement is judged on the median of the five phase runs at 0.05 m; the baseline spread is up to 12 % between phases and about 15 % between solver settings.
+
+| Improvement (0.05 m, median of phases) | 5 m/s baseline -> required | 8 m/s baseline -> required |
+|---|---|---|
+| Pelvis `ay50` peak (m/s^2), 25 % less | 6.78 -> <= 5.1 | 8.73 -> <= 6.5 |
+| Pelvis `ay50` RMS, 20 % less | 1.70 -> <= 1.36 | 2.37 -> <= 1.90 |
+| Torso `ay50` peak, 15 % less | 4.89 -> <= 4.15 | 5.83 -> <= 4.95 |
+
+The same direction of change must appear at dt 1/240 and at 40 iterations. No phase may have a pelvis peak above the baseline median + 10 %. Head `ay50` RMS must not exceed
+the worst baseline phase. At 0.03 m no acceleration metric may be more than 10 % worse (add phase runs for this height first).
+
+Hard limits, every gate run at the reference solver settings (baseline at 0.03 and 0.05 m, 5 and 8 m/s, is within the absolute ones; at 40 iterations its 8 m/s hand force
+reaches 472 N, so the sensitivity runs are judged on direction of change only):
+- No grip release, numerical fault, rejected step or actuator fault; no rider contact other than seat and pegs; no saturated actuator.
+- Hand force <= the smaller of 450 N (half the grip cap) and 1.15 x the worst baseline phase; hand torque <= 12 Nm (baseline <= 6.3, cap 120).
+- Vertical foot force never below 0 (the foot grip is bilateral, so a negative value is the peg pulling the rider down). Peg load peak <= 1.25 x and seat load peak <= 1.0 x the worst baseline phase.
+- Hinge joints stay 0.1 rad inside their limits; joint target error peaks <= 1.5 x the baseline bump run.
+- Motorcycle against the baseline bump run: roll excursion <= +0.02 rad, pitch range <= 1.15 x, speed loss <= 1.15 x, wheel airtime <= +17 ms.
+- With no bump, or no accepted encounter, the run is bit-identical to the baseline (same digest).
+
+Minimum foot load and minimum pelvis travel are deliberately not objectives.
+
 ## M3 Stage 3A.1 muscle tests
 - `test_rider_muscle_hardening.gd` (9 tests): request limit against envelope, envelope bound including reversals, controller ratio, no stale capacity, range boundaries, full-range sweep, reset state, replay (tolerance 5e-3 rad), PD unaffected.
 - `test_rider_muscle_coupling.gd` (1 test): all 13 other joints against the matched PD on the held motorcycle. FAILS (known, see `ARCHITECTURE.md`); do not loosen.

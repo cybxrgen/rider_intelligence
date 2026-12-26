@@ -71,6 +71,9 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 3B0:** Godot 4.7.2 headless, one test file per process: 790 passed, 34 failed; `test_tire_patch_sampler.gd` does not parse.
+The only simulator source change is comment text. Not run: anything graphical.
+
 **Rider intelligence Stage 2 consolidation:** Godot 4.7 stable headless, one test file per process: 774 passed, 34 failed, no skips.
 The baseline on `ef621b7` in the same environment was 773 passed, 34 failed; the only difference is one new passing test.
 `test_tire_patch_sampler.gd` still does not parse. Not run: anything graphical.
@@ -315,3 +318,26 @@ Limitations:
   steady turning (0.47 / 0.91).
 - The 0.1 s yaw filter is 8 to 9 % worse than unfiltered in slalom at 1 to 2 s.
 - Not measured: slopes, bumps, loose or uneven surfaces, wheel lift, speeds below 5 m/s or above 32 m/s, human steering input.
+- The model extrapolates constant curvature and assumes steering articulation is frozen; its geometry assumes flat ground.
+- Point spacing grows once a path needs more than 64 points.
+- Confidence is a heuristic reliability score, not a calibrated probability.
+- The predictor is not validated on ramps; on the 0.05 m bump only arrival time was checked (below). The parameters are unchanged and must not be retuned on the held-out set.
+
+### Bump baseline without anticipation (rider intelligence Stage 3B0; VERIFIED headless, `Tests/bump_baseline/`)
+0.05 m x 0.5 m static bump, dt 1/120, 10 iterations, one run at the reference phase; "flat" is the same window with no bump. Setup: `TESTING.md`.
+
+| Speed | Pelvis `ay50` peak / RMS (flat) | Torso peak | Hand force peak (flat) | Vertical foot force min (flat) | Seat load peak (flat) | Hub lift front / rear |
+|---|---|---|---|---|---|---|
+| 5 m/s | 6.97 / 1.72 (0.68 / 0.52) m/s^2 | 4.89 | 240 (196) N | 369 (478) N | 379 (270) N | 0.058 / 0.061 m |
+| 8 m/s | 8.75 / 2.39 (0.60 / 0.48) | 5.83 | 347 (191) N | 219 (479) N | 610 (245) N | 0.059 / 0.069 m |
+| 12 m/s | 8.94 / 2.74 (0.21 / 0.15) | 7.56 | 255 (74) N | 33 (170) N | 877 (391) N | 0.060 / 0.082 m |
+
+- Both wheels load the bump about 0.19 s apart at 8 m/s. Grips hold and there is no fault at 0.03 and 0.05 m. The wheels leave the ground for 42 to 67 ms at 8 and 12 m/s.
+- The rider barely moves the legs (knee within 0.04 rad of the build pose) and the pelvis peak is about 1.5 times the chassis COM peak at 5 and 8 m/s: the baseline transmits and amplifies.
+- A repeat run is bit-identical. **Results are not converged in step size or iterations:** one-step acceleration peaks change by up to 10 times at 12 m/s, and the flat-ground `ay50` RMS at 5 and 8 m/s
+  falls from about 0.5 to 0.1 m/s^2 at dt 1/240 or 40 iterations (an oscillation that depends on solver settings; cause not investigated).
+- 0.08 m at 12 m/s: a hand releases and the rider rolls about 2 rad relative to upright (chassis lean metric); outside the usable envelope.
+- Hub lift exceeds the bump height. Ground and ramp tyre patches can both carry load in the same step (1 to 4 steps per wheel per crossing), which would add stiffness at the edges; whether that causes
+  the excess over suspension dynamics is UNVERIFIED.
+- Missing for bump anticipation: segment environment query, encounter estimate with status and age, bump task, suspension and wheel telemetry in the rider snapshot (to re-time on contact),
+  a unilateral foot support (the peg grip can pull, so loss of foot support cannot occur and is only visible as negative vertical force).
