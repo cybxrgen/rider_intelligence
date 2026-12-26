@@ -538,3 +538,23 @@ test input, not a predictor, and nothing in `Simulation/Rider` depends on it.
 The scene is a **permanent development and debugging tool**: keep it working when the perception interfaces change. It must show the
 output of the real provider, sampler and adapter and never query the environment or compute samples itself
 (`Tests/test_rider_perception_debug.gd` compares it with a fresh sampler and adapter).
+
+### Trajectory prediction (rider intelligence Stage 3A; read-only, nothing consumes it yet)
+
+`RiderMotionReader` -> `RiderMotionState` -> `RiderTrajectoryPredictor` -> `RiderTrajectoryPrediction` (front and rear `RiderTrajectory` paths).
+The inputs are the machine's measured motion only; commands, actuator state and the environment are not inputs. Independent of the Stage 2
+sampler: a consumer may pass `prediction.rear` or `.front` to `RiderHorizonSampler.sample()`; the predictor never queries the environment.
+
+- **Model.** The rear contact continues along its velocity direction with constant curvature (filtered yaw rate / speed), up to 2 s and 60 m.
+  The front contact is carried rigidly with the frame: its initial position includes the present steering articulation, assumed frozen
+  afterwards, as are wheel motion relative to the chassis and ground height.
+- **Filters (causal).** Yaw rate: first-order low-pass, 0.1 s. A 0.2 s filter has lower pooled lateral error at 2 s but about twice the lag
+  and a worse slalom. The 8 Hz yaw oscillation is significant only near 8 m/s; physics was not changed. Longitudinal acceleration: rate of
+  the horizontal velocity along its own direction (kinematic, so no gravity term), 0.2 s low-pass, held for at most 2 s, never past a stop.
+- **Fallback.** Acceleration that is warming up (0.4 s), non-finite, above 15 m/s^2 or noisy gives constant speed (`acceleration_used = false`).
+- **Validity** says whether there is a prediction at all: invalid state, below 1 m/s, airborne, fallen, or sliding (including backwards)
+  give empty paths. **Confidence** says how much to trust a valid one: an estimate that both contacts stay within 0.5 m, fitted on the tuning
+  manoeuvres, capped at 0.5 at 2 s and 0.25 beyond. The lifted-wheel, unsettled-filter and constant-speed penalties are not fitted.
+  Consumers must check `is_usable()`, then `confidence_at(t)`; `horizon` is the covered time (shorter when stopping).
+- **Cost and rate.** Read once per completed step (filters), predict on demand, for example at 10 Hz. Median 13 us read, 124 us predict
+  (one CPU, headless). The debug scene samples through `RiderMotionTap`, a force provider that applies no force.

@@ -27,7 +27,12 @@ const COURSE: Array = [
 	[Shape.Kind.BALL, 3.0, -15.0, Vector3(0.5, 0.5, 0.5), 0.0],
 	[Shape.Kind.BOX, 2.5, -10.5, Vector3(0.8, 0.5, 0.8), 0.0],
 ]
+const MotionTap = preload("res://Simulation/Debug/rider_motion_tap.gd")
+const PredictionView = preload("res://Simulation/Debug/rider_prediction_view.gd")
 
+var motion_tap = null
+var prediction_view: PredictionView = PredictionView.new()
+var prediction_visible: bool = true
 var sampler: Sampler = Sampler.new()
 var probe: Trajectory = Trajectory.new()
 var environment_adapter = null
@@ -43,6 +48,7 @@ var _panel: Label = Label.new()
 func _ready() -> void:
 	super._ready()
 	add_child(perception_view)
+	add_child(prediction_view)
 	var layer: CanvasLayer = CanvasLayer.new()
 	_panel.position = Vector2(12, 40)
 	_panel.add_theme_font_size_override("font_size", 14)
@@ -65,6 +71,8 @@ func _build_scenario() -> void:
 	var pose = _steering_pose()
 	if pose != null:
 		pose.environment_provider = environment_adapter
+	motion_tap = MotionTap.new(assembly)
+	world.add_force_provider(motion_tap)  # applies no force; samples the motion once per step
 
 
 func load_course() -> void:
@@ -112,6 +120,9 @@ func _update_perception() -> void:
 	perception_view.visible = overlay_visible
 	_panel.visible = overlay_visible and not debug_visible  # F3's text occupies the same corner
 	_hint.visible = false
+	prediction_view.visible = overlay_visible and prediction_visible
+	if prediction_view.visible:
+		prediction_view.draw(motion_tap)
 	if not overlay_visible:
 		return
 	var pose = _steering_pose()
@@ -131,7 +142,26 @@ func _update_perception() -> void:
 	text += "\ngreen VALID  orange UNCERTAIN (movable or moving)  magenta UNSUPPORTED (ball, cone)  grey NO_SURFACE  red INVALID  yellow surface change\n"
 	text += "[F6] overlay  [T] freeze path  [Z/X] bend  [3] straight  [ [ / ] ] spacing  [4] camera  [5] course  [6] push box\n"
 	text += "[W/S] throttle/brake  [A/D] steer  [Space] pause  [N] step  [R] reset  [F2] scene editor  [F3] physics debug"
+	if prediction_visible:
+		text += "\n\n" + _prediction_report()
 	_panel.text = text
+
+
+func _prediction_report() -> String:
+	var p = motion_tap.predictor.prediction
+	var text: String = "[F7] PREDICTION (Stage 3A): cyan rear, pink front (live, fainter = less confident; dim = the older one judged);\n"
+	text += "actual since then: lime rear, yellow front.  "
+	if not p.is_usable():
+		var reasons: Array = ["", "invalid state", "too slow", "airborne", "fallen", "sliding"]
+		return text + "NOT VALID: %s" % reasons[p.validity]
+	text += "VALID, horizon %.1f s, %s\n" % [p.horizon, "measured acceleration" if p.acceleration_used else "constant speed assumed"]
+	text += "confidence at 0.5 / 1 / 2 s: %.2f / %.2f / %.2f\n" % [p.confidence_at(0.5), p.confidence_at(1.0), p.confidence_at(2.0)]
+	var old: Dictionary = motion_tap.judged()
+	text += "error of the older prediction (rear / front, m):"
+	for h in [0.5, 1.0, 2.0]:
+		var e: Dictionary = motion_tap.errors(old, h, world.config.fixed_timestep)
+		text += "  %.1f s %s" % [h, "-" if e.is_empty() else "%.2f / %.2f" % [e.rear, e.front]]
+	return text
 
 
 ## Where the current rider looks (its planner's gaze yaw from the bike heading), from the head.
@@ -150,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_F6:
 				overlay_visible = not overlay_visible
+			KEY_F7:
+				prediction_visible = not prediction_visible
 			KEY_T:
 				frozen = not frozen
 			KEY_Z:

@@ -297,3 +297,21 @@ Measured values come from earlier agents' experiments and are REPORTED unless re
 ## Important unresolved architectural issues
 - Solver strategy for stiff, fast or high-mass-ratio systems (block solve vs sub-stepping vs re-linearization) is undecided; it matters for fast-spinning bodies such as the M2.1 wheels (measured only up to ~7 rad/s relative spin), where the frozen-Jacobian error above grows.
 - Float32 vs double-precision build is undecided.
+
+### Trajectory prediction (rider intelligence Stage 3A; VERIFIED headless with `Tools/rider_prediction_eval.gd`, held-out set)
+
+Flat ground, simulated motorcycle, 11 / 20 / 30 m/s; horizontal RMS error of the rear contact (front is 0 to 0.2 m worse):
+
+| Horizon | Straight-line extrapolation | Yaw rate only | Yaw rate and acceleration |
+|---|---|---|---|
+| 0.5 s | 0.17 m | 0.12 m | 0.08 m |
+| 1.0 s | 0.66 m | 0.51 m | 0.33 m |
+| 2.0 s | 2.55 m | 2.22 m | 1.61 m |
+
+Limitations:
+- A manoeuvre that has not started cannot be foreseen. At 2 s, RMS error is about 2 m around corner entry and exit and 2.9 m in a steering
+  reversal (worst 11.8 m); in exit, reversal and slalom, extrapolating the turn is worse than a straight line. Treat 2 s as indicative.
+- Confidence at 2 s is optimistic in slalom (0.40 reported, 0.17 observed) and in brake-in-turn (0.43 / 0.31), and pessimistic in straight and
+  steady turning (0.47 / 0.91).
+- The 0.1 s yaw filter is 8 to 9 % worse than unfiltered in slalom at 1 to 2 s.
+- Not measured: slopes, bumps, loose or uneven surfaces, wheel lift, speeds below 5 m/s or above 32 m/s, human steering input.
