@@ -71,6 +71,8 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 3B-b:** Godot 4.7.2 headless, one test file per process: 801 passed, 35 failed (the same 35 as at Stage 3B-a, including `test_i`); `test_tire_patch_sampler.gd` does not parse.
+
 **Rider intelligence Stage 3B-a:** Godot 4.7.2 headless, one test file per process: 799 passed, 35 failed (the 34 of the previous run plus the new mandatory timing test `test_i`); `test_tire_patch_sampler.gd` does not parse; `test_rider_steering_pose.gd` run separately (over 120 s here).
 Rendered once under Xvfb (OpenGL): the F8 overlay draws.
 
@@ -325,6 +327,28 @@ Limitations:
 - Point spacing grows once a path needs more than 64 points.
 - Confidence is a heuristic reliability score, not a calibrated probability.
 - The predictor is not validated on ramps; on the 0.05 m bump only arrival time was checked (below). The parameters are unchanged and must not be retuned on the held-out set.
+
+### Bump reference feasibility (rider intelligence Stage 3B-b; VERIFIED headless, `Tests/bump_feasibility/`)
+**Feasible at the reference solver; not robust.** Medians of five phases, candidate (unchanged rider), m/s^2:
+
+| Case | 5: pelvis peak / RMS / torso peak | 5: limits exceeded | 8: pelvis peak / RMS / torso peak | 8: limits exceeded |
+|---|---|---|---|---|
+| reference phases (targets met) | 3.86 (6.78) / 1.32 (1.70) / 4.50 (6.37) | none | 5.97 (8.73) / 1.77 (2.37) / 3.99 (6.60) | none |
+| held-out phases | 3.96 (6.95) / 1.33 (1.67) / 4.56 (5.64) | none | 5.92 (8.58) / 1.75 (2.32) / 3.99 (5.56) | peg load in 4 of 5, up to 9 N |
+| dt 1/240 | 3.84 (6.13) / 1.24 (1.52) / **4.24 (3.77)** | none | 5.94 (7.67) / 1.67 (2.09) / 4.37 (4.64) | 1 saturated (elbow), ankle error |
+| 40 iterations | 3.84 (6.30) / 1.25 (1.60) / **3.95 (3.85)** | none | 6.32 (8.12) / 1.74 (2.23) / 4.23 (4.28) | hand force 15 N over in 1, ankle error |
+| 0.03 m bump | 2.51 (3.40) / 0.86 (1.09) / 2.23 (3.60) | none | 2.99 (5.51) / 1.01 (1.46) / 2.32 (3.90) | knee error and pitch range, negligible |
+
+- **The same-direction requirement FAILS for the 5 m/s torso peak.** The unchanged rider's torso peak itself falls from 6.37 to about 3.8 with finer solving, so the torso gain at the
+  reference solver is largely an effect on a solver-dependent oscillation. At 8 m/s the torso gain all but disappears under both sensitivity settings.
+- No grip release, fault or rejected step at 0.03 and 0.05 m. No-bump runs are bit-identical. No parameter set passes at both speeds.
+- Supports at the reference phases (median per-run extremes, candidate / unchanged, N): lowest vertical foot force 130 / 128 right and 125 / 138 left at 5 m/s, 75 / 48 and 92 / 93 at 8 (never
+  negative in any phase; the peg contact carries it); peg peak up to 492 / 354; seat peak 269 / 403 at 5 and 74 / 610 at 8; right hand peak 241 / 245 and 311 / 274.
+- Heaviest joints: knees 0.86 to 0.95 of torque limit, elbows up to 0.84 (1.0 in one dt 1/240 run), shoulders about 0.8.
+- Trade-offs from the search (`sweep.csv`): deeper absorption (flex 35 to 70 mm) slammed the rider into the seat (up to 2.5 kN) and raised pelvis acceleration; no forward pelvis shift and
+  trunk pitch meant more head acceleration and less neck margin; the chosen forward shift trades seat load for peg load.
+- Report only: at 12 m/s neither candidate helps (pelvis peak 9.8 / 10.2 against 9.4); at 0.08 m acceleration falls but hand force exceeds its limit.
+- Selection bias: parameters were picked from 450 candidate trials, mostly on the reference phases, with margins of a few per cent. The held-out row is the fairer figure.
 
 ### Encounter estimation (rider intelligence Stage 3B-a; VERIFIED headless, `Tests/encounter_eval/`)
 Read only. 0.05 m bump, five approach phases at 5, 8 and 12 m/s; error = predicted minus first tyre load on the ramp.
