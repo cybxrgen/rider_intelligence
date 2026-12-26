@@ -6,6 +6,8 @@ const ProbePath = preload("res://Simulation/Debug/perception_probe_path.gd")
 const Trajectory = preload("res://Simulation/Rider/rider_trajectory.gd")
 const SurfaceSample = preload("res://Simulation/Rider/rider_surface_sample.gd")
 const Scene = preload("res://Scenes/rider_perception_test.gd")
+const Sampler = preload("res://Simulation/Rider/rider_horizon_sampler.gd")
+const EnvironmentAdapter = preload("res://Simulation/Scene/scene_layer_environment_adapter.gd")
 
 
 func _open():
@@ -112,3 +114,26 @@ func test_perception_view_does_not_touch_the_simulation() -> void:
 	check(same, "bit-identical with and without the overlay sampling and drawing")
 	_close(watched)
 	_close(control)
+
+
+## The scene must show what the Stage 2 code says, not a copy of it: same scripts, same numbers as a fresh sampler and adapter
+## on the same path, and no environment query of its own in the debug files.
+func test_scene_uses_the_stage_2_provider_sampler_and_adapter() -> void:
+	var scene = _open()
+	scene._update_perception()
+	check(scene.sampler.get_script() == Sampler, "Stage 2 sampler")
+	check(scene.environment_adapter.get_script() == EnvironmentAdapter, "Stage 2 SceneLayer adapter")
+	var shown = scene.sampler.profile
+	var fresh = Sampler.new().sample(EnvironmentAdapter.new(scene.assembly, scene.scene_layer), scene.probe)
+	check(shown.count == fresh.count and shown.feature_count == fresh.feature_count and shown.count > 0, "same size")
+	var same: bool = true
+	for i in mini(shown.count, fresh.count):
+		var a = shown.points[i].sample
+		var b = fresh.points[i].sample
+		same = same and a.status == b.status and a.surface == b.surface and a.position == b.position and a.normal == b.normal
+	check(same, "identical samples")
+	for path in ["res://Scenes/rider_perception_test.gd", "res://Simulation/Debug/rider_perception_view.gd",
+			"res://Simulation/Debug/perception_probe_path.gd"]:
+		var source: String = FileAccess.get_file_as_string(path)
+		check(not source.is_empty() and not source.contains(".query("), "%s queries the environment itself" % path.get_file())
+	_close(scene)
