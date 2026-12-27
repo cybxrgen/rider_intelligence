@@ -1,0 +1,25 @@
+{
+ "approach": 3.0,
+ "base_digest": "8996c47fed000e8142de4d99ffcf6574497a881dda539b01ae28819c61bfc601",
+ "dt": 0.00833333333333333,
+ "engine": "4.7.2-stable (official)",
+ "faults": {
+  "actuator_faults": 0,
+  "completed_steps": 660,
+  "expected_steps": 660,
+  "numerical_fault": "",
+  "rejected_steps": 0,
+  "release_reasons": []
+ },
+ "height": 0.05,
+ "id": "v8_ref_h050_a3000_normal",
+ "iterations": 10.0,
+ "mode": "normal",
+ "rows": 660,
+ "speed": 8.0,
+ "toe_z": -24.6508929729462,
+ "window": [
+  2.85,
+  4.31666666666667
+ ]
+}

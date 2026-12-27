@@ -1,0 +1,94 @@
+{
+ "full_replay_first_roll_diff_over_0.02rad_s": {
+  "v5_dt240_h000_a3000_replay_ref": 0.658333,
+  "v5_dt240_h050_a3000_replay_ref": 0.658333,
+  "v5_it40_h000_a3000_replay_ref": 0.841667,
+  "v5_it40_h050_a3000_replay_ref": 0.841667,
+  "v5_ref_h000_a3000_replay_it40": 1.1,
+  "v5_ref_h050_a3000_replay_it40": 1.1,
+  "v8_dt240_h000_a3000_replay_ref": 0.570833,
+  "v8_dt240_h050_a3000_replay_ref": 0.570833,
+  "v8_it40_h000_a3000_replay_ref": 1.125,
+  "v8_it40_h050_a3000_replay_ref": 1.125,
+  "v8_ref_h000_a3000_replay_it40": 1.225,
+  "v8_ref_h050_a3000_replay_it40": 1.225
+ },
+ "flat_torso_oscillation": {
+  "v5_dt240_h000_a3000_normal": {
+   "rms": 0.27407216746519003,
+   "dominant_hz": 1.4268727705112985
+  },
+  "v5_it40_h000_a3000_normal": {
+   "rms": 0.281569067519012,
+   "dominant_hz": 1.425178147268409
+  },
+  "v5_ref_h000_a3000_normal": {
+   "rms": 0.5127719926416936,
+   "dominant_hz": 15.961995249406183
+  },
+  "v8_dt240_h000_a3000_normal": {
+   "rms": 0.2696863252827413,
+   "dominant_hz": 1.4268727705112985
+  },
+  "v8_it40_h000_a3000_normal": {
+   "rms": 0.2758650538102144,
+   "dominant_hz": 1.425178147268409
+  },
+  "v8_ref_h000_a3000_normal": {
+   "rms": 0.48351753307626505,
+   "dominant_hz": 15.961995249406183
+  },
+  "v5_sweep120-160_h000_a3000_normal": {
+   "rms": 0.2548669115414914,
+   "dominant_hz": 1.425178147268409
+  },
+  "v5_sweep120-20_h000_a3000_normal": {
+   "rms": 0.3192038251425555,
+   "dominant_hz": 1.425178147268409
+  },
+  "v5_sweep120-5_h000_a3000_normal": {
+   "rms": 0.4477809149020802,
+   "dominant_hz": 1.425178147268409
+  },
+  "v5_sweep120-80_h000_a3000_normal": {
+   "rms": 0.25346864670523517,
+   "dominant_hz": 1.425178147268409
+  },
+  "v5_sweep240-40_h000_a3000_normal": {
+   "rms": 0.2600936675799905,
+   "dominant_hz": 1.4268727705112985
+  },
+  "v8_sweep120-160_h000_a3000_normal": {
+   "rms": 0.25436712858989347,
+   "dominant_hz": 1.425178147268409
+  },
+  "v8_sweep120-20_h000_a3000_normal": {
+   "rms": 0.3045843210741153,
+   "dominant_hz": 1.425178147268409
+  },
+  "v8_sweep120-5_h000_a3000_normal": {
+   "rms": 0.5699011622246849,
+   "dominant_hz": 10.546318289786228
+  },
+  "v8_sweep120-80_h000_a3000_normal": {
+   "rms": 0.25372047745829623,
+   "dominant_hz": 1.425178147268409
+  },
+  "v8_sweep240-40_h000_a3000_normal": {
+   "rms": 0.2563227412688567,
+   "dominant_hz": 1.4268727705112985
+  }
+ },
+ "pre_bump_torso_a50_rms": {
+  "v5_dt240_h050_a3000_normal": 0.2990930160567799,
+  "v5_it40_h050_a3000_normal": 0.3132460294643918,
+  "v5_ref_h050_a3000_normal": 0.5702564350816783,
+  "v8_dt240_h050_a3000_normal": 0.3175296554203534,
+  "v8_it40_h050_a3000_normal": 0.32170097412615756,
+  "v8_ref_h050_a3000_normal": 0.5364820546258156
+ },
+ "body_replay_identity_control": {
+  "pairs": 12,
+  "differing": []
+ }
+}

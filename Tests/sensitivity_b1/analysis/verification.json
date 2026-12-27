@@ -1,0 +1,250 @@
+{
+ "runs": 160,
+ "faults": [
+  [
+   "v8_it40_h050_a2900_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_dt240_h050_a2950_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 1320,
+    "expected_steps": 1320,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_dt240_h050_a3050_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 1320,
+    "expected_steps": 1320,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded",
+     "force limit exceeded",
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_it40_h050_a3100_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_dt240_h050_a3000_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 1320,
+    "expected_steps": 1320,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_it40_h050_a2900_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_it40_h050_a2950_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_it40_h050_a3000_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_dt240_h050_a3100_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 1320,
+    "expected_steps": 1320,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded"
+    ]
+   }
+  ],
+  [
+   "v5_it40_h050_a3050_replay_ref",
+   {
+    "actuator_faults": 0,
+    "completed_steps": 660,
+    "expected_steps": 660,
+    "numerical_fault": "",
+    "rejected_steps": 0,
+    "release_reasons": [
+     "force limit exceeded",
+     "force limit exceeded"
+    ]
+   }
+  ]
+ ],
+ "digest_checks": [
+  [
+   "v5_dt240_h000_a3000_normal",
+   "v05_h000_dt240",
+   true
+  ],
+  [
+   "v5_ref_h050_a3000_normal",
+   "v05_h050",
+   true
+  ],
+  [
+   "v5_ref_h050_a2900_normal",
+   "v05_h050_phase-100",
+   true
+  ],
+  [
+   "v5_ref_h000_a3000_normal",
+   "v05_h000",
+   true
+  ],
+  [
+   "v5_ref_h050_a2950_normal",
+   "v05_h050_phase-50",
+   true
+  ],
+  [
+   "v5_it40_h000_a3000_normal",
+   "v05_h000_it40",
+   true
+  ],
+  [
+   "v5_ref_h050_a3050_normal",
+   "v05_h050_phase+50",
+   true
+  ],
+  [
+   "v5_it40_h050_a3000_normal",
+   "v05_h050_it40",
+   true
+  ],
+  [
+   "v5_dt240_h050_a3000_normal",
+   "v05_h050_dt240",
+   true
+  ],
+  [
+   "v5_ref_h050_a3100_normal",
+   "v05_h050_phase+100",
+   true
+  ],
+  [
+   "v8_dt240_h050_a3000_normal",
+   "v08_h050_dt240",
+   true
+  ],
+  [
+   "v8_it40_h050_a3000_normal",
+   "v08_h050_it40",
+   true
+  ],
+  [
+   "v8_ref_h050_a2900_normal",
+   "v08_h050_phase-100",
+   true
+  ],
+  [
+   "v8_it40_h000_a3000_normal",
+   "v08_h000_it40",
+   true
+  ],
+  [
+   "v8_ref_h050_a3100_normal",
+   "v08_h050_phase+100",
+   true
+  ],
+  [
+   "v8_ref_h050_a3050_normal",
+   "v08_h050_phase+50",
+   true
+  ],
+  [
+   "v8_ref_h050_a3000_normal",
+   "v08_h050",
+   true
+  ],
+  [
+   "v8_ref_h000_a3000_normal",
+   "v08_h000",
+   true
+  ],
+  [
+   "v8_ref_h050_a2950_normal",
+   "v08_h050_phase-50",
+   true
+  ],
+  [
+   "v8_dt240_h000_a3000_normal",
+   "v08_h000_dt240",
+   true
+  ]
+ ],
+ "identity": {
+  "nobump_2900_vs_3000": {
+   "pairs": 20,
+   "differing": []
+  },
+  "replay_own_config": {
+   "pairs": 28,
+   "differing": []
+  }
+ }
+}

@@ -71,6 +71,8 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**Rider intelligence Stage 3B-b.1:** Godot 4.7.2 headless (Linux), one test file per process: 804 passed, 35 failed; `test_tire_patch_sampler.gd` does not parse.
+
 **Rider intelligence Stage 3B-b:** Godot 4.7.2 headless, one test file per process: 801 passed, 35 failed (the same 35 as at Stage 3B-a, including `test_i`); `test_tire_patch_sampler.gd` does not parse.
 
 **Rider intelligence Stage 3B-a:** Godot 4.7.2 headless, one test file per process: 799 passed, 35 failed (the 34 of the previous run plus the new mandatory timing test `test_i`); `test_tire_patch_sampler.gd` does not parse; `test_rider_steering_pose.gd` run separately (over 120 s here).
@@ -349,6 +351,11 @@ Limitations:
   trunk pitch meant more head acceleration and less neck margin; the chosen forward shift trades seat load for peg load.
 - Report only: at 12 m/s neither candidate helps (pelvis peak 9.8 / 10.2 against 9.4); at 0.08 m acceleration falls but hand force exceeds its limit.
 - Selection bias: parameters were picked from 450 candidate trials, mostly on the reference phases, with margins of a few per cent. The held-out row is the fairer figure.
+
+### Solver and timestep sensitivity (rider intelligence Stage 3B-b.1; VERIFIED headless, `RIDER_SENSITIVITY_B1.md`)
+- At 1/120 s and 10 iterations the rider-on-motorcycle solve is under-converged: the torso `ay50` bump peak is 6.4 to 6.6 m/s^2 there and about 3.5 at 80 to 160 iterations (one phase).
+- A 16 Hz torso oscillation appears without any bump at the reference setting. Its constraint-level cause is UNKNOWN.
+- Actuator torques still change at 160 iterations. The historical `ay50` window sits one step early.
 
 ### Encounter estimation (rider intelligence Stage 3B-a; VERIFIED headless, `Tests/encounter_eval/`)
 Read only. 0.05 m bump, five approach phases at 5, 8 and 12 m/s; error = predicted minus first tyre load on the ramp.

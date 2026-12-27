@@ -1,0 +1,25 @@
+{
+ "approach": 2.95,
+ "base_digest": "4428c4f85abb99c3c77fac9b32f477ce02028ed2383264e319f56fd8d3e11d99",
+ "dt": 0.00833333333333333,
+ "engine": "4.7.2-stable (official)",
+ "faults": {
+  "actuator_faults": 0,
+  "completed_steps": 660,
+  "expected_steps": 660,
+  "numerical_fault": "",
+  "rejected_steps": 0,
+  "release_reasons": []
+ },
+ "height": 0.05,
+ "id": "v5_it40_h050_a2950_normal",
+ "iterations": 40.0,
+ "mode": "normal",
+ "rows": 660,
+ "speed": 5.0,
+ "toe_z": -15.4008929729462,
+ "window": [
+  2.81666666666667,
+  4.45
+ ]
+}

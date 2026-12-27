@@ -1,0 +1,25 @@
+{
+ "approach": 2.9,
+ "base_digest": "8610f7d0aa2356de3117b74f09106d37f36ff18d8b47b13b52d3dfc79e7a43b7",
+ "dt": 0.00416666666666666,
+ "engine": "4.7.2-stable (official)",
+ "faults": {
+  "actuator_faults": 0,
+  "completed_steps": 1320,
+  "expected_steps": 1320,
+  "numerical_fault": "",
+  "rejected_steps": 0,
+  "release_reasons": []
+ },
+ "height": 0.05,
+ "id": "v8_dt240_h050_a2900_normal",
+ "iterations": 10.0,
+ "mode": "normal",
+ "rows": 1320,
+ "speed": 8.0,
+ "toe_z": -23.8508929729462,
+ "window": [
+  2.74583333333333,
+  4.20833333333333
+ ]
+}
