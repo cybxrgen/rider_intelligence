@@ -200,6 +200,17 @@ path points at 30 m/s; rotated boxes and ramps against a 5 mm column-sampling or
 `Tools/rider_encounter_eval.gd` runs the bump experiment at 5, 8 and 12 m/s, five approach phases plus one 2.0 s approach (inside the launch transient), and judges every 10 Hz observation
 against the first load on a ramp tyre patch; `--cost` measures query cost. Output: `Tests/encounter_eval/`.
 
+## Bump reference feasibility (rider intelligence Stage 3B-b)
+`Tools/rider_bump_feasibility.gd` runs the baseline experiment with and without the reference generator under identical conditions and applies the criteria above. Oracle times are the baseline
+run's first ramp-tyre loads. Frozen parameters and trial lists: `Tests/bump_feasibility/candidates.json`, `trials_v05.json`, `trials_v08.json`.
+
+`godot --headless --path . --script res://Tools/rider_bump_feasibility.gd -- --trials=res://Tests/bump_feasibility/trials_v05.json --out=res://Tests/bump_feasibility/results_v05.json --series=res://Tests/bump_feasibility/series`
+
+Repeat until it prints ALL DONE (finished trials are skipped; delete the results file to re-run). Trial groups: `ref` (phases 2.90 to 3.10 s), `held` (2.925, 2.975, 3.025, 3.075, 3.15, not used
+in the search), `dt240`, `it40`, `h030`, `nobump`, `h080`, `cross` (the other speed's parameters), and one 12 m/s run. Sensitivity runs compare with a baseline at the same solver settings;
+load limits come from the reference-solver baseline. `series/` holds per-step values with `*_avg50` support loads; `sweep.csv` every search trial with its full parameters.
+`Tests/test_rider_bump_reference.gd` checks schedule continuity and bit-identity with zero offset or no encounter.
+
 ## M3 Stage 3A.1 muscle tests
 - `test_rider_muscle_hardening.gd` (9 tests): request limit against envelope, envelope bound including reversals, controller ratio, no stale capacity, range boundaries, full-range sweep, reset state, replay (tolerance 5e-3 rad), PD unaffected.
 - `test_rider_muscle_coupling.gd` (1 test): all 13 other joints against the matched PD on the held motorcycle. FAILS (known, see `ARCHITECTURE.md`); do not loosen.

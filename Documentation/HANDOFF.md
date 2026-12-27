@@ -1,19 +1,19 @@
 # Handoff
 
 ## 1. Assignment
-Rider intelligence Stage 3B-a: segment-based environmental encounter estimation. No rider behaviour. Stage 3B-b and 3B-c are not authorized.
+Rider intelligence Stage 3B-b: can reference motion alone absorb the bump? Oracle timing; no closed loop.
 
 ## 2. Status
-Local branch `rider-intelligence-stage3b-a`, from `main` `e8b19a9`. History: Stage 3A `4e93dc5` -> Stage 3B0 `6ff9e65` (same tree as the delivered `ca2843f`; merged by PR #8).
-Added: `query_segment`, `RiderSegmentResult`, `RiderEncounter`, `RiderEnvironmentEncounterEstimator`, F8 overlay, tests, evaluation tool, agreed metrics. Predictor, physics, actuators unchanged.
+Local branch `rider-intelligence-stage3b-b`, from `main` `d20efc3` (merge of PR #9). Added an experimental generator (not installed by default), the feasibility tool, a test, hooks in the baseline
+tool, and `Tests/bump_feasibility/`. Physics, actuators, gains, limits, grips, solver defaults, predictor and estimator unchanged.
 
 ## 3. Verification
-VERIFIED: 799 passed, 35 failed (the 34 of the previous run plus the new mandatory timing test `test_i`); `test_tire_patch_sampler.gd` does not parse; `test_rider_steering_pose.gd` run separately (over 120 s here). Baseline re-run: previous columns bit-identical. Estimator leaves every body bit-identical.
-NOT MET: 40 ms timing from 1.0 to 1.5 s of lead (`test_i`, worst 64 ms over the evaluation).
-UNVERIFIED: the source of that error; boxes and curved approaches against measured tyre contact; interactive use of the diagnostic scene.
+VERIFIED: 801 passed, 35 failed (the same 35 as at Stage 3B-a, including `test_i`); `test_tire_patch_sampler.gd` does not parse. Validation data regenerated from the committed code; zero-offset and no-bump runs bit-identical.
+NOT MET: same-direction improvement for the 5 m/s torso peak at dt 1/240 and 40 iterations; hard limits on held-out phases at 8 m/s (peg load, up to 9 N).
+UNVERIFIED: the cause of the solver dependence; anything visual; robustness to timing error (timing was exact).
 
 ## 4. Open
-Timing criterion; torso threshold is within phase spread at 8 m/s; query cost spikes with many solids in the path.
+Verdict: feasible at the reference solver, not robust. One parameter set per speed. `candidates` must not be treated as tuned controller values.
 
 ## 5. Next action
-User: review, apply and publish; decide on the timing criterion before further stages.
+User: review, apply and publish; decide on the recommended solver-dependence measurement before any Stage 3B-c.

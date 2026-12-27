@@ -7,12 +7,13 @@ design → `ARCHITECTURE.md`. Completed phases and past milestones live only in 
 A milestone being listed here is **not** authorization to start it: work begins only on an explicit user assignment (`AGENTS.md`).
 Completed milestones, stages and sub-increments are not recorded in this document.
 
-## Current milestone (latest delivered work): rider intelligence Stage 3B-a, encounter estimation
-- **Status:** delivered, awaiting review (`HANDOFF.md`). Read only. One mandatory criterion is open: 40 ms timing to 1.5 s of lead (met to 1.0 s).
-- **Not authorized:** Stage 3B-b (feasibility with oracle timing: bump task references driven by exact encounter times, option default off; sweep amplitude and phase lead at 5 and 8 m/s; if no setting
-  meets `TESTING.md` within its hard limits, report which limit binds and stop) and Stage 3B-c (closed loop, gate, phases, fallbacks). Then Stage 4.
-- **Not started and not authorized:** M3 Stage 3B1 and later.
-- **Decision needed before 3B-c:** accept a shorter timing requirement (1.0 s of lead covers the 0.35 s the task needs), or authorize predictor work on new data.
+## Current milestone (latest delivered work): rider intelligence Stage 3B-b, reference-only feasibility
+- **Status:** delivered, awaiting review (`HANDOFF.md`). Criteria met at the reference solver; not met for solver sensitivity (5 m/s torso) or on held-out phases at 8 m/s (peg load).
+- **Recommended next experiment (needs authorization):** (1) measure why the unchanged rider's acceleration depends on step size and iterations, without changing the solver; (2) then re-state
+  the baseline and targets at a setting where they converge; (3) search again, choosing on one phase set and judging on another, watching knee torque headroom.
+- **Carried into Stage 3B-c, mandatory before it:** stable event identity (1 of 18 runs split) and cached environment sampling (about 13 ms with 24 objects in the path). The 1.0 s
+  timing envelope is accepted; errors from 1.0 to 1.5 s remain documented and `test_i` still fails.
+- **Not authorized:** Stage 3B-c, Stage 4, M3 Stage 3B1 and later.
 
 ## Later phases (outline only; not planned in detail)
 - M4 — Control: controller layers (intent → rider controller → PD/PID joints), procedural animation, IK. Needs M3.

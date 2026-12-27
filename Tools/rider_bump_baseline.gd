@@ -25,6 +25,18 @@ const HINGES: Array = ["knee_r", "knee_l", "elbow_r", "elbow_l"]
 const JOINTS: Array = ["hip_r", "hip_l", "knee_r", "knee_l", "ankle_r", "ankle_l", "lumbar", "neck", "shoulder_r", "shoulder_l", "elbow_r", "elbow_l", "wrist_r", "wrist_l"]
 
 var _renderer
+## Run length (s), and whether the 10 Hz prediction audit runs. Subclassing tools may change them.
+var duration: float = DURATION
+var audit_predictions: bool = true
+
+
+## Hooks for tools built on this experiment (Stage 3B-b); the baseline adds nothing.
+func _prepare(_world, _bike, _rider, _toe_z: float) -> void:
+	pass
+
+
+func _extra(_row: Dictionary, _rider, _dt: float) -> void:
+	pass
 
 
 func _initialize() -> void:
@@ -106,6 +118,7 @@ func _run(speed: float, height: float, dt: float, iterations: int, approach: flo
 			patches["front" if rec.x.body == bike.front_wheel else "rear"].append(rec.slots[0])
 	var ground: Dictionary = {"front": bike.front_wheel_contact, "rear": bike.rear_wheel_contact}
 	var adapter = Adapter.new(bike, layer)
+	_prepare(world, bike, rider, toe_z)
 	var predictor = Predictor.new()
 	var sampler = Sampler.new()
 
@@ -113,7 +126,7 @@ func _run(speed: float, height: float, dt: float, iterations: int, approach: flo
 	var predictions: Array = []
 	var last_vy: Dictionary = {}
 	var state = first
-	var steps: int = roundi(DURATION / dt)
+	var steps: int = roundi(duration / dt)
 	var stride: int = roundi(PREDICT_STRIDE / 120.0 / dt)
 	for k in steps:
 		if not world.step():
@@ -195,8 +208,9 @@ func _run(speed: float, height: float, dt: float, iterations: int, approach: flo
 		row["hands"] = rider.hands_gripped()
 		row["feet"] = rider.feet_attached()
 		row["saturated"] = rider.controller.saturated_count
+		_extra(row, rider, dt)
 		rows.append(row)
-		if (k + 1) % stride == 0 and height > 0.0:
+		if audit_predictions and (k + 1) % stride == 0 and height > 0.0:
 			var p = predictor.predict(state)
 			var entry: Dictionary = {"t": t, "validity": p.validity}
 			if p.is_usable():

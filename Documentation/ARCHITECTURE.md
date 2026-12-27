@@ -568,7 +568,7 @@ flowchart TD
   T --> E[RiderEnvironmentEncounterEstimator]
   A[SceneLayerEnvironmentAdapter] -->|query_segment| E
   E --> N[RiderEncounter events + horizon status]
-  N -.-> K[proposed: bump task, references only]
+  N -.-> K[proposed: closed-loop bump task]
 ```
 
 **Segment query.** `RiderEnvironmentProvider.query_segment(from, to, half_width, y_min, y_max, time, out)`: every solid meeting the plan-view rectangle and height range, as intervals with entry and exit
@@ -587,21 +587,29 @@ Identity follows shared sources and a compatible time; a passed wheel is kept as
 
 **Limits.** The path is a prediction: `lateral_sigma` is reported, the corridor is not widened by it. Steps, holes, slopes of the ground itself, balls and cones are not described.
 
-### Bump task design (proposed for Stage 3B; not implemented)
-**Inputs.** Per encounter: source id, front and rear entry and exit times, height, length, status (KNOWN / UNKNOWN), age; prediction validity; rider snapshot. Confidence may only rank or gate.
-**Acceptance gate.** Usable prediction, KNOWN status, same source in 3 consecutive predictions with entry times within 50 ms, age <= 0.2 s, lead <= 1.5 s, and at least 0.35 s left (the existing
-pelvis lift takes 0.3 s to rise). A later or less certain encounter gets no anticipation.
-**One compound event.** Front and rear hit 0.19 s apart at 8 m/s and 0.13 s at 12 m/s, too close for two full cycles. With `tf` / `tr` the front and rear entry times:
+### Experimental bump reference (rider intelligence Stage 3B-b; oracle timing, off by default)
+`Simulation/Rider/experimental/rider_bump_reference.gd`. Nothing installs it except the feasibility tool and its test; no perception is connected.
 
-| Phase | Entry -> exit | Whole-body references (bounded, blended) |
-|---|---|---|
-| APPROACH | gate passed -> `tf` - 0.35 s | unchanged; gaze may move to the feature |
-| PRELOAD | -> `tf` - 0.15 s | slight hip and knee flexion, pelvis down up to 0.015 m, feet on pegs |
-| UNWEIGHT | -> `tf` | pelvis rises 0.02 to 0.035 m off the seat through leg extension; elbows soften |
-| ABSORB | -> rear exit + 0.05 s | pelvis holds height in the world while the machine rises (hips, knees, ankles flex, then extend after each wheel); torso pitch and head held level; arms follow the bar with bounded hand force |
-| RECOVER | 0.5 s | blend to the normal posture, pelvis returns to the seat without a step change |
+```mermaid
+flowchart TD
+  O[Test fixture: front and rear first-load times] --> K[keyed height profile and event weight]
+  SP[RiderSteeringPose.update: normal targets] --> W[wrapper on controller.target_generator]
+  K --> W
+  W --> M[RiderPoseManifold.solve again: offset pelvis and trunk, IK to pegs and grips, level head]
+  M --> C[RiderPoseController continuous targets] --> A[existing actuators] --> PH[physics]
+```
 
-**Fallbacks.** Before UNWEIGHT: an unusable or stale prediction, UNKNOWN status or a path that no longer crosses the source blends back to IDLE over 0.3 s. From `tf` - 0.1 s: commit and finish on
-timing, so the rider is not reversed mid-impact. No measured wheel disturbance by `tr` + 0.2 s: RECOVER. A second accepted source during ABSORB or RECOVER extends ABSORB; it does not restart
-PRELOAD. The predicted path is never assumed followed: every new prediction re-times or withdraws the event. Amplitude scales with measured-geometry height and a gate-derived blend in [0, 1],
-never with confidence as a probability. Head and gaze stay a reference like every other segment; no body pose or velocity is written and no force is applied.
+Only the intended pelvis height and fore-aft position and the trunk pitch are offset; hips, knees, ankles, lumbar, neck, shoulders, elbows and wrists follow from the same whole-body solution.
+With every offset zero the second solve is skipped. Gains, limits, grips and the steering pose's own lift are untouched (its gain scheduler still reacts to measured acceleration).
+
+**Schedule** (tf, tr = arrivals minus `lead`): PRELOAD starts at tf - unweight - preload and elevation begins there; UNWEIGHT reaches `lift` at tf; ABSORB lowers by `flex` over `absorb` for
+each wheel; RECOVER returns to zero over `recover`. The keys are joined by a monotone cubic (no overshoot, continuous velocity).
+
+| Candidate | lift | flex | preload | unweight | lead | absorb | recover | preload_dip | pelvis_back | pitch |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5 m/s | 0.020 | 0.004 | 0.3 | 0.2 | -0.08 | 0.16 | 1.4 | 0.010 | -0.022 | -0.02 |
+| 8 m/s | 0.020 | 0.000 | 0.3 | 0.3 | -0.08 | 0.10 | 1.4 | 0.000 | -0.030 | -0.02 |
+
+A negative `lead` delays the schedule: full elevation arrives 0.08 s **after** the front wheel. The candidates are a gentle early lift and forward shift, not a deep absorption stroke.
+A closed-loop task (Stage 3B-c, not implemented) would still need the gate and fallbacks: act only on a KNOWN, fresh, three-times-agreeing encounter within 1.0 s of lead; blend out on UNKNOWN
+or a withdrawn path before UNWEIGHT; commit from about 0.1 s before contact.

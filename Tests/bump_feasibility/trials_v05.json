@@ -1,0 +1,574 @@
+[
+ {
+  "name": "v5_ref_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "series": true
+ },
+ {
+  "name": "v5_ref_a2900",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.9,
+  "series": false
+ },
+ {
+  "name": "v5_ref_a2950",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.95,
+  "series": false
+ },
+ {
+  "name": "v5_ref_a3050",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.05,
+  "series": false
+ },
+ {
+  "name": "v5_ref_a3100",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.1,
+  "series": false
+ },
+ {
+  "name": "v5_held_a2925",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.925
+ },
+ {
+  "name": "v5_held_a2975",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.975
+ },
+ {
+  "name": "v5_held_a3025",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.025
+ },
+ {
+  "name": "v5_held_a3075",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.075
+ },
+ {
+  "name": "v5_held_a3150",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.15
+ },
+ {
+  "name": "v5_dt240_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "dt": 0.004166666666666667
+ },
+ {
+  "name": "v5_dt240_a2900",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.9,
+  "dt": 0.004166666666666667
+ },
+ {
+  "name": "v5_dt240_a2950",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.95,
+  "dt": 0.004166666666666667
+ },
+ {
+  "name": "v5_dt240_a3050",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.05,
+  "dt": 0.004166666666666667
+ },
+ {
+  "name": "v5_dt240_a3100",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.1,
+  "dt": 0.004166666666666667
+ },
+ {
+  "name": "v5_it40_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "iterations": 40
+ },
+ {
+  "name": "v5_it40_a2900",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.9,
+  "iterations": 40
+ },
+ {
+  "name": "v5_it40_a2950",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.95,
+  "iterations": 40
+ },
+ {
+  "name": "v5_it40_a3050",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.05,
+  "iterations": 40
+ },
+ {
+  "name": "v5_it40_a3100",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.1,
+  "iterations": 40
+ },
+ {
+  "name": "v5_h030_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "height": 0.03
+ },
+ {
+  "name": "v5_h030_a2900",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.9,
+  "height": 0.03
+ },
+ {
+  "name": "v5_h030_a2950",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 2.95,
+  "height": 0.03
+ },
+ {
+  "name": "v5_h030_a3050",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.05,
+  "height": 0.03
+ },
+ {
+  "name": "v5_h030_a3100",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.1,
+  "height": 0.03
+ },
+ {
+  "name": "v5_nobump_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "height": 0.0
+ },
+ {
+  "name": "v5_h080_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  },
+  "approach": 3.0,
+  "height": 0.08
+ },
+ {
+  "name": "v5_cross_a3000",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.0,
+   "unweight": 0.3,
+   "pelvis_back": -0.03,
+   "pitch": -0.02
+  },
+  "approach": 3.0
+ },
+ {
+  "name": "v5_cross_a2900",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.0,
+   "unweight": 0.3,
+   "pelvis_back": -0.03,
+   "pitch": -0.02
+  },
+  "approach": 2.9
+ },
+ {
+  "name": "v5_cross_a2950",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.0,
+   "unweight": 0.3,
+   "pelvis_back": -0.03,
+   "pitch": -0.02
+  },
+  "approach": 2.95
+ },
+ {
+  "name": "v5_cross_a3050",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.0,
+   "unweight": 0.3,
+   "pelvis_back": -0.03,
+   "pitch": -0.02
+  },
+  "approach": 3.05
+ },
+ {
+  "name": "v5_cross_a3100",
+  "speed": 5,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.0,
+   "unweight": 0.3,
+   "pelvis_back": -0.03,
+   "pitch": -0.02
+  },
+  "approach": 3.1
+ },
+ {
+  "name": "v12_from5_a3000",
+  "speed": 12,
+  "params": {
+   "lift": 0.02,
+   "recover": 1.4,
+   "lead": -0.08,
+   "preload": 0.3,
+   "flex": 0.004,
+   "preload_dip": 0.01,
+   "absorb": 0.16,
+   "pelvis_back": -0.022,
+   "pitch": -0.02,
+   "unweight": 0.2
+  }
+ }
+]

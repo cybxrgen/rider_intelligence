@@ -1,0 +1,24 @@
+{
+ "5": {
+  "lift": 0.02,
+  "recover": 1.4,
+  "lead": -0.08,
+  "preload": 0.3,
+  "flex": 0.004,
+  "preload_dip": 0.01,
+  "absorb": 0.16,
+  "pelvis_back": -0.022,
+  "pitch": -0.02,
+  "unweight": 0.2
+ },
+ "8": {
+  "lift": 0.02,
+  "recover": 1.4,
+  "lead": -0.08,
+  "preload": 0.3,
+  "flex": 0.0,
+  "unweight": 0.3,
+  "pelvis_back": -0.03,
+  "pitch": -0.02
+ }
+}
