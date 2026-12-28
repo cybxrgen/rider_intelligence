@@ -49,6 +49,19 @@ func test_a_coordinated_turn() -> void:
 	check_near(p.values.roll[3], s[0].lean, 1e-4, "lean held")
 
 
+func test_a2_lateral_load_is_persistence_and_unvalidated() -> void:
+	var s := _states(0.0, 0.3)
+	s[1].put("linear_accel", s[1].linear_accel + Vector3(1.5, 0, 0))  # measured lateral load the path model does not have
+	var p = Predictor.new().predict_motion(s[0], s[1])
+	var measured: float = s[1].gravity.x - s[1].linear_accel.x
+	for k in p.HORIZONS.size():
+		check_near(p.values.apparent_gravity[k].x, measured, 1e-4, "present value held")
+		check_vec3_near(p.values.gravity_part[k] + p.values.inertial_part[k] + p.values.residual_part[k],
+			p.values.apparent_gravity[k], 1e-4, "parts add up")
+		check(not p.is_valid("apparent_gravity", k) and p.values.apparent_gravity[k].is_finite(), "diagnostic only")
+	check(not p.LATERAL_LOAD_VALIDATED, "marked unvalidated")
+
+
 func test_b_braking_and_parked_attitude() -> void:
 	var s := _states(0.0, 0.0, -6.0)
 	var p = Predictor.new().predict_motion(s[0], s[1])

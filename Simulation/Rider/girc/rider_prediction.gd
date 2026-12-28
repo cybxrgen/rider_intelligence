@@ -22,6 +22,8 @@ class Event:
 	var usable: bool
 
 var time: float = NAN
+## One confidence covers a whole vector. apparent_gravity has 0 because its lateral axis has no validated forecast.
+const LATERAL_LOAD_VALIDATED: bool = false
 ## RiderTrajectoryPrediction.Validity of the base path.
 var validity: int = 0
 ## 0 = the recent forecasts matched; grows with the error of the 0.25 s forecast (1 = one scale unit).

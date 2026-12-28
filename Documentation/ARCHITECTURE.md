@@ -466,7 +466,8 @@ player command; every field has frame, unit, sign, source (`RiderDynamicState.FI
 `MotorcycleMotionPredictor` EXTENDS `RiderTrajectoryPredictor`; path, timing and validity are the base class's. Inputs per step:
 `RiderMotionState`, `RiderDynamicState`, optionally an already updated encounter estimator (no sampling of its own). Output
 `RiderPrediction`: copies at 0.1 to 2 s with per-signal validity and heuristic confidence; load is split into attitude gravity,
-path inertial and a decaying measured residual. A divergence score (error of the 0.25 s forecast) lowers confidence.
+path inertial and a decaying measured residual (longitudinal and vertical). LATERAL load is not forecast: the present
+measurement is held, and the load vector carries confidence 0 (`LATERAL_LOAD_VALIDATED = false`). A divergence score (error of the 0.25 s forecast) lowers confidence.
 No player intent is used. Support figures (load estimator) are NAN unless the rider point set is complete (`support_valid`).
 
 ### Interface map for later stages (inspected, not implemented)

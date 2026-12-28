@@ -280,6 +280,10 @@ lag by dt/2 plus the optional filter time constant. Longitudinal = `-g_app.z`, l
 Chassis attitude is included: a nose-up chassis at rest has a negative longitudinal component. In a coordinated turn lateral is about
 zero and vertical is `g / cos(lean)`. Support demand is `sum m (a_p - g)`; segment spin angular momentum is omitted.
 
+Reference points (GIRC forecasts): `RiderMotionState.velocity` is the chassis-fixed point lying at the rear contact
+(`velocity_at_point`), while `RiderDynamicState.linear_accel` is at the chassis COM. They differ by
+`alpha x r + omega x (omega x r)`; speed x yaw rate also omits the point's sideslip rate.
+
 ## Time
 - Fixed timestep default 1/120 s, independent of render rate. Accumulator with frame-time clamp and step cap to avoid a spiral of death.
 - Rendering interpolates between the previous and the published state: `alpha = accumulator / dt`.

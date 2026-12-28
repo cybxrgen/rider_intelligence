@@ -9,6 +9,10 @@ extends "res://Simulation/Rider/rider_trajectory_predictor.gd"
 ##   apparent gravity        gravity_part (g in the predicted chassis attitude)
 ##                         + inertial_part (minus the path's along and turning acceleration)
 ##                         + residual_part (measured g_app minus the model at t = 0, decaying with residual_tau)
+##             LATERAL (x) is not forecast: it is the present measured value (persistence) at every horizon, and
+##             residual_part.x is whatever makes the three parts add up to it. Stage 2.1 found no model that beat
+##             persistence in every manoeuvre group. apparent_gravity, inertial_part and residual_part carry confidence 0:
+##             diagnostic only, not validated for planner use.
 ## Not modelled: suspension, tyre forces, bumps, rider motion, a change of the commanded manoeuvre. The base path keeps
 ## its frozen steering articulation. Ground events are carried along; their effect on motion or load is not predicted.
 ##
@@ -110,10 +114,12 @@ func predict_motion(motion, dyn, encounters = null) -> RiderPrediction:
 		var model: Array = _load_at(gravity, yaw + heading, p, r, motion, accel if t < held else 0.0, v, path.curvature,
 			heading, path.sideslip)
 		var rest: Vector3 = residual * (exp(-t / residual_tau) if residual_tau > 0.0 else 0.0)
+		if is_finite(residual.x):
+			rest.x = dyn.gravity.x - dyn.linear_accel.x - model[0].x - model[1].x
 		out.put("gravity_part", k, model[0], score)
-		out.put("inertial_part", k, model[1], score)
-		out.put("residual_part", k, rest, score)
-		out.put("apparent_gravity", k, model[0] + model[1] + rest, score)
+		out.put("inertial_part", k, model[1], 0.0)
+		out.put("residual_part", k, rest, 0.0)
+		out.put("apparent_gravity", k, model[0] + model[1] + rest, 0.0)
 
 	if encounters != null:
 		for e in encounters.events:
