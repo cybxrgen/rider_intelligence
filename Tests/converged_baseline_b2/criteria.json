@@ -1,0 +1,99 @@
+{
+ "title": "Stage 3B-b.2 pre-registered stability criteria",
+ "registered_before": "any 240 or 320 iteration run, and any five-phase 160 iteration run",
+ "already_seen": "Stage 3B-b.1 phase 3.00 results at 5/10/20/40/80/160 iterations (1/120 s) and 10/40 (1/240 s)",
+ "rule": "a metric is stable between levels L and H when |x_L - x_H| <= max(abs, rel*|x_H|)",
+ "rationale": "The baseline is meant to judge effects of about 15 % of a torso peak near 3.5 m/s^2 (about 0.5 m/s^2). Acceleration tolerance is one third of that. Timestep tolerance is half. Constraint and actuator tolerances are looser because B1 showed them varying non-monotonically.",
+ "groups": {
+  "acceleration": {
+   "bump": [
+    {
+     "metrics": "^(torso|pelvis|chassis)_(ay50_hist_peak|ay50_hist_rms|a(50|100|200)_(peak|rms))$",
+     "abs": 0.15,
+     "rel": 0.05
+    }
+   ],
+   "flat": [
+    {
+     "metrics": "^(torso|pelvis|chassis)_a50_rms$",
+     "abs": 0.05,
+     "rel": 0.1
+    }
+   ]
+  },
+  "constraint": {
+   "both": [
+    {
+     "metrics": "^joint_poserr_max_mm$",
+     "abs": 0.2,
+     "rel": 0.25
+    },
+    {
+     "metrics": "^(joint|grip)_velerr_rms$",
+     "abs": 0.02,
+     "rel": 0.25
+    },
+    {
+     "metrics": "^(hand_[rl]_force|peg_[rl]_load|footgrip_[rl]_force|pegcontact_[rl]_force|seat)_(peak|mean)$",
+     "abs": 20.0,
+     "rel": 0.1
+    },
+    {
+     "metrics": "^peg_[rl]_vertical_min$",
+     "abs": 20.0,
+     "rel": 0.1
+    },
+    {
+     "metrics": "^hand_[rl]_torque_peak$",
+     "abs": 3.0,
+     "rel": 0.1
+    }
+   ]
+  },
+  "actuator": {
+   "both": [
+    {
+     "metrics": "^act_.*_torque_rms$",
+     "abs": 1.0,
+     "rel": 0.1
+    },
+    {
+     "metrics": "^act_.*_torque_peak$",
+     "abs": 3.0,
+     "rel": 0.1
+    },
+    {
+     "metrics": "^act_.*_err_rms$",
+     "abs": 0.005,
+     "rel": 0.1
+    }
+   ]
+  }
+ },
+ "comparison": "160 vs 240 iterations, phase 3.00, both speeds, both timesteps, bump and no-bump; every listed metric must pass",
+ "operational": {
+  "zero_at_160_in_every_run": [
+   "released",
+   "saturated_steps",
+   "gain_limited_steps",
+   "actuator_faults",
+   "numerical_fault",
+   "rejected_steps",
+   "missing_steps"
+  ],
+  "max_phase_spread_fraction_at_120_160": 0.15,
+  "phase_spread_metrics": [
+   "torso_ay50_hist_peak",
+   "pelvis_ay50_hist_peak"
+  ],
+  "max_flat_torso_a50_rms_window_1.5_to_5.0_s": 0.35
+ },
+ "timestep": {
+  "metrics": "^(torso|pelvis)_(ay50_hist_peak|a(50|100|200)_peak)$",
+  "abs": 0.25,
+  "rel": 0.075,
+  "comparison": "1/120 vs 1/240 at 160 iterations (all phases) and at 240 (phase 3.00); reported separately from iteration stability"
+ },
+ "extension_320": "run 320 iterations (phase 3.00, both speeds and timesteps, bump and no-bump) only if any acceleration, constraint or actuator criterion fails 160 vs 240; report 240 vs 320; a 160 recommendation still requires 160 vs 240 to pass",
+ "recommendation": "120 Hz/160 is recommended only if acceleration, constraint and actuator stability at 1/120 s and every operational criterion pass"
+}

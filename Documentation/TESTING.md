@@ -219,6 +219,10 @@ Columns beginning `d_` are the added read-only measurements. Controller columns 
 velocity differences; `*_ay50` is the historical metric (one step early). `Tests/test_rider_sensitivity_probe.gd` checks that the probe is read only, that the modes are exact no-ops at the
 reference, and the `ay50` alignment.
 
+## Stage 3B-b.2 diagnostics (stopped; not acceptance)
+`GODOT=<4.7.2> bash Tests/ripple_probe_results/run.sh lean|ablation|gain5|gain8|bump` reproduces the steering-loop results. `python3 Tools/rider_converged_analyze.py` re-analyses the
+committed runs in `Tests/converged_baseline_b2/`. `Tools/rider_converged_runs.py` and `Tools/rider_step_cost.gd` made the runs and timings.
+
 ## M3 Stage 3A.1 muscle tests
 - `test_rider_muscle_hardening.gd` (9 tests): request limit against envelope, envelope bound including reversals, controller ratio, no stale capacity, range boundaries, full-range sweep, reset state, replay (tolerance 5e-3 rad), PD unaffected.
 - `test_rider_muscle_coupling.gd` (1 test): all 13 other joints against the matched PD on the held motorcycle. FAILS (known, see `ARCHITECTURE.md`); do not loosen.

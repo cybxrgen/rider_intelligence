@@ -1,0 +1,13 @@
+case                  lean_deg  accel_ripple  steer_rate_ripple  elbow_torque_ripple  joint_err_rad  seat_toggles  peg_toggles
+BUMP gain4_10it torso_peak 6.37 faults []
+    torso_vertical_a50_rms 1.470   steer_shake_hz 8.2
+gain4_10it                 0.2        3.174             1.349                6.67         0.0825            2            0
+BUMP gain1_10it torso_peak 5.72 faults []
+    torso_vertical_a50_rms 1.318   steer_shake_hz 8.6
+gain1_10it                -0.2        3.932             0.268                8.48         0.0834            2            0
+BUMP gain4_40it torso_peak 3.91 faults []
+    torso_vertical_a50_rms 1.035   steer_shake_hz 59.5
+gain4_40it                -0.4        2.358             0.203                8.34         0.0864            2            0
+BUMP gain1_40it torso_peak 3.84 faults []
+    torso_vertical_a50_rms 1.050   steer_shake_hz 13.7
+gain1_40it                -0.2        3.139             0.040                6.79         0.0815            2            0

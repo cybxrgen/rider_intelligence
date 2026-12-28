@@ -2,6 +2,9 @@
 
 Measurement and diagnosis only. No production file under `Simulation/` changed. Base `f02e71b`, Godot 4.7.2 headless, Linux x86_64. The Stage 3B-b experimental reference generator is absent from every run. Data, tables and plots: `Tests/sensitivity_b1/`. Commands: `TESTING.md`.
 
+> **Later finding (Stage 3B-b.2):** every run here had `RiderSteeringPose` active, which has its own steering/arm feedback oscillation. The solver-convergence explanation below is incomplete;
+> see `RIDER_CONVERGED_BASELINE_B2.md`.
+
 ## Summary
 
 The reference setting (1/120 s, 10 iterations) is far from solver convergence. That accounts for most of the torso `ay50` sensitivity. The rider logic running at a different rate accounts for very little. Controller feedback plays a secondary part.
