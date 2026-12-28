@@ -1,0 +1,27 @@
+case                  lean_deg  accel_ripple  steer_rate_ripple  elbow_torque_ripple  joint_err_rad  seat_toggles  peg_toggles
+    torso_vertical_a50_rms 5.480   steer_shake_hz 4.8
+freeze_all                89.2        4.910             0.246                5.33         0.1846            2            9
+    torso_vertical_a50_rms 5.918   steer_shake_hz 4.1
+freeze_arms               85.3        5.441             0.248                5.49         0.2039            6            9
+    torso_vertical_a50_rms 0.288   steer_shake_hz 8.2
+freeze_body                0.0        1.908             1.216                4.96         0.0856            0            0
+    torso_vertical_a50_rms 4.341   steer_shake_hz 4.8
+no_hands                 -23.1        3.133             0.233                2.57         0.2118            7            2
+    torso_vertical_a50_rms 0.302   steer_shake_hz 7.4
+no_feet                   -0.1        3.099             1.661               12.10         0.0593            0           28
+    torso_vertical_a50_rms 0.388   steer_shake_hz 7.9
+elbow_offset              -0.0        2.363             1.378                6.14         0.0986            0            0
+    torso_vertical_a50_rms 0.411   steer_shake_hz 8.2
+lumbar_pitch              -0.0        2.184             1.317                5.37         0.0715            0            0
+    torso_vertical_a50_rms 0.494   steer_shake_hz 7.9
+lumbar_roll               -0.4        2.558             1.474                5.45         0.0886            0            0
+    torso_vertical_a50_rms 0.431   steer_shake_hz 7.9
+no_bar_damping             0.0        2.320             1.516                7.66         0.0843            0            0
+    torso_vertical_a50_rms 0.172   steer_shake_hz 8.9
+unit_bar_gain             -0.0        3.262             0.270                8.19         0.0835            0            0
+    torso_vertical_a50_rms 0.179   steer_shake_hz 8.6
+no_bar_feedback           -0.0        3.237             0.329                8.66         0.0841            0            0
+    torso_vertical_a50_rms 5.195   steer_shake_hz 3.1
+compliant_arms           -88.6        4.597             0.289                3.76         0.1888            5            8
+    torso_vertical_a50_rms 0.248   steer_shake_hz 8.4
+one_hand                  -1.5        0.623             0.213                0.24         0.0818            0            0

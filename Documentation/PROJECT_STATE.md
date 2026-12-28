@@ -352,6 +352,10 @@ Limitations:
 - Report only: at 12 m/s neither candidate helps (pelvis peak 9.8 / 10.2 against 9.4); at 0.08 m acceleration falls but hand force exceeds its limit.
 - Selection bias: parameters were picked from 450 candidate trials, mostly on the reference phases, with margins of a few per cent. The held-out row is the fairer figure.
 
+### Steering/arm feedback loop (Stage 3B-b.2, stopped; `RIDER_CONVERGED_BASELINE_B2.md`)
+- Upright on a flat road at 10 iterations `RiderSteeringPose` oscillates the handlebar at about 8 to 9 Hz; the amplitude grows with `drive_gain`. Not fixed; the pose system is to be replaced.
+- No converged baseline exists. 160 iterations is not approved.
+
 ### Solver and timestep sensitivity (rider intelligence Stage 3B-b.1; VERIFIED headless, `RIDER_SENSITIVITY_B1.md`)
 - At 1/120 s and 10 iterations the rider-on-motorcycle solve is under-converged: the torso `ay50` bump peak is 6.4 to 6.6 m/s^2 there and about 3.5 at 80 to 160 iterations (one phase).
 - A 16 Hz torso oscillation appears without any bump at the reference setting. Its constraint-level cause is UNKNOWN.

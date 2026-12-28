@@ -1,0 +1,17 @@
+case                  lean_deg  accel_ripple  steer_rate_ripple  elbow_torque_ripple  joint_err_rad  seat_toggles  peg_toggles
+    torso_vertical_a50_rms 0.172   steer_shake_hz 8.9
+gain_1                    -0.0        3.262             0.270                8.19         0.0835            0            0
+    torso_vertical_a50_rms 0.224   steer_shake_hz 8.9
+gain_2                     0.0        2.115             0.681                6.98         0.0833            0            0
+    torso_vertical_a50_rms 0.303   steer_shake_hz 8.4
+gain_3                     0.0        1.892             1.076                4.32         0.0832            0            0
+    torso_vertical_a50_rms 0.431   steer_shake_hz 8.2
+gain_4                     0.0        2.513             1.441                7.35         0.0827            0            0
+    torso_vertical_a50_rms 0.115   steer_shake_hz 60.0
+gain_4_40it               -0.7        1.803             0.207                9.28         0.0938            0            0
+    torso_vertical_a50_rms 0.248   steer_shake_hz 8.4
+one_hand                  -1.5        0.623             0.213                0.24         0.0818            0            0
+    torso_vertical_a50_rms 0.288   steer_shake_hz 8.2
+freeze_body                0.0        1.908             1.216                4.96         0.0856            0            0
+    torso_vertical_a50_rms 0.694   steer_shake_hz 14.9
+lean_0.6                  14.7        1.292             0.167                3.03         0.0701           10            0
