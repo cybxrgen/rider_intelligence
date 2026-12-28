@@ -7,7 +7,8 @@ design → `ARCHITECTURE.md`. Completed phases and past milestones live only in 
 A milestone being listed here is **not** authorization to start it: work begins only on an explicit user assignment (`AGENTS.md`).
 Completed milestones, stages and sub-increments are not recorded in this document.
 
-## Current milestone: replacement rider pose architecture (next priority, not yet specified)
+## Current milestone: Gravito-Inertial Rider Controller (GIRC)
+- Stage 0 (audit) and Stage 1 (state and load estimation) delivered, awaiting user review. Stage 2 (prediction and environment) is next and not started.
 - Separate steering control from arm posture / IK. Evidence: `RIDER_CONVERGED_BASELINE_B2.md`.
 - **Stage 3B-b.2 STOPPED / SUPERSEDED:** baseline characterization is suspended because the current pose system has a steering/arm feedback oscillation and is to be replaced.
 - Re-characterize the unchanged-rider baseline only after the replacement exists, then re-state targets.

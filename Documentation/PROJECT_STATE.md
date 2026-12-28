@@ -156,6 +156,12 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - The suite intentionally prints many `ERROR:` lines from invalid-input tests; failures are only the `[FAIL]` lines and the exit code (see `TESTING.md`).
 
 
+### GIRC Stage 1 (read-only state and load estimation)
+- VERIFIED: full suite 820 passed, 35 failed; the 35 are the same tests as before the change; `test_tire_patch_sampler.gd` still does not parse. Three scenes ran 240 frames headless without script errors.
+- VERIFIED (`Tools/girc_state_probe.gd`, prototype, t = 0.5..2 s): parked chassis pitch 4.95 deg, longitudinal -0.71 m/s^2; full brake at rest -0.84; coasting 15 m/s -0.73; brake 0.3 +0.85; brake 0.8 +3.40; throttle 0.6 in gear 2 -4.0.
+- VERIFIED: unfiltered largest step-to-step change in longitudinal load 0.25..1.0 m/s^2, with a 0.03 s filter 0.08..0.25. Cost about 0.12 ms state + 0.035 ms load per step, p99 total under 0.3 ms (shared single-core container, not the target machine).
+- Not available: rider steering torque counts hand grips only; prediction, planning, allocation, impedance and actuation do not exist. Filter time constant not chosen (default 0).
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

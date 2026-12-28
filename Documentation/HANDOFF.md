@@ -1,20 +1,21 @@
 # Handoff
 
 ## 1. Assignment
-Rider intelligence Stage 3B-b.2, converged baseline characterization. **STOPPED / SUPERSEDED by the user: baseline not established.**
+Gravito-Inertial Rider Controller (GIRC), staged with validation gates. This delivery: Stage 0 audit and Stage 1 only.
 
 ## 2. Status
-Local branch `rider-intelligence-stage3b-b2` from `1dc57e0`. Preserved: data, criteria, timing and analysis (`Tests/converged_baseline_b2/`), the steering-loop probe and results
-(`Tools/rider_ripple_probe.gd`, `Tests/ripple_probe_results/`), tools, and `RIDER_CONVERGED_BASELINE_B2.md`. Nothing under `Simulation/` changed. Not pushed; no pull request.
+Branch `girc-stage1-state-load` from `e2a545a` (`main` at delivery). One local commit, not pushed.
+VERIFIED: state estimator, load estimator, 16 tests, probe. Suite 820 passed, 35 failed (same 35 as the unmodified base).
+Nothing existing under `Simulation/` changed; nothing is connected to scenes or actuators. No visual inspection.
 
-Verification at closeout: 804 passed, 35 failed (unchanged); `test_tire_patch_sampler.gd` does not parse.
-
-## 3. Why suspended
-`RiderSteeringPose` drives a handlebar/arm feedback loop that oscillates (about 8 to 9 Hz) upright at 10 iterations. It grows with `drive_gain`. The pose system is to be replaced,
-so a baseline measured with it is not worth establishing. 160 iterations is not approved as baseline or runtime setting.
+## 3. Findings for Stage 2/3
+- Parked chassis sits about 5 deg nose-up: brace demand must be relative to the seated rest attitude, not to zero.
+- Coordinated cornering appears as vertical load in the chassis frame, not lateral load.
+- `previous_state` cannot be used for differences inside a force provider.
 
 ## 4. Open
-See the report's limitations. Three 320-iteration runs are deliberately not run. The 8 to 9 Hz steering oscillation and B1's 16 Hz torso ripple are not shown to be related.
+Acceptance thresholds for Stage 2 are not set. Acceleration filter not chosen. Interface gaps: `ARCHITECTURE.md`, GIRC section.
+The 8 to 9 Hz steering oscillation of the old pose system is untouched.
 
 ## 5. Next action
-Design the replacement pose architecture with steering control separated from arm posture/IK. Stage 3B-c stays unauthorized. Do not change `drive_gain` in production.
+User review of Stage 1; then Stage 2 (extend `RiderTrajectoryPredictor`, define prediction error measures before judging them).
