@@ -211,6 +211,14 @@ in the search), `dt240`, `it40`, `h030`, `nobump`, `h080`, `cross` (the other sp
 load limits come from the reference-solver baseline. `series/` holds per-step values with `*_avg50` support loads; `sweep.csv` every search trial with its full parameters.
 `Tests/test_rider_bump_reference.gd` checks schedule continuity and bit-identity with zero offset or no encounter.
 
+## Timestep and solver sensitivity (rider intelligence Stage 3B-b.1; diagnostic, not acceptance)
+`GODOT=<4.7.2> Tools/rider_sensitivity_run.sh <work_dir>` regenerates all 220 runs, `raw_sha256.txt` and the analysis (about 50 minutes; needs numpy and matplotlib).
+Committed in `Tests/sensitivity_b1/`: `manifest.json` (every run's configuration and faults), `raw/` (42 primary and no-bump runs, decompress with `xz -dk`), `raw_sha256.txt` (all runs), `analysis/`.
+Configurations: `ref` 1/120 s 10 iterations, `dt240` 1/240 s 10, `it40` 1/120 s 40; diagnostic modes `hold_ref`, `hold_all`, `replay`, `replay_body` (definitions in `RIDER_SENSITIVITY_B1.md`).
+Columns beginning `d_` are the added read-only measurements. Controller columns are the values used during a step; body states are end-of-step. `*_a50/a100/a200` in `analysis/` are centred
+velocity differences; `*_ay50` is the historical metric (one step early). `Tests/test_rider_sensitivity_probe.gd` checks that the probe is read only, that the modes are exact no-ops at the
+reference, and the `ay50` alignment.
+
 ## M3 Stage 3A.1 muscle tests
 - `test_rider_muscle_hardening.gd` (9 tests): request limit against envelope, envelope bound including reversals, controller ratio, no stale capacity, range boundaries, full-range sweep, reset state, replay (tolerance 5e-3 rad), PD unaffected.
 - `test_rider_muscle_coupling.gd` (1 test): all 13 other joints against the matched PD on the held motorcycle. FAILS (known, see `ARCHITECTURE.md`); do not loosen.

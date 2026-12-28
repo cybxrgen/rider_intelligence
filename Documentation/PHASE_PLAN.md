@@ -7,10 +7,10 @@ design → `ARCHITECTURE.md`. Completed phases and past milestones live only in 
 A milestone being listed here is **not** authorization to start it: work begins only on an explicit user assignment (`AGENTS.md`).
 Completed milestones, stages and sub-increments are not recorded in this document.
 
-## Current milestone (latest delivered work): rider intelligence Stage 3B-b, reference-only feasibility
-- **Status:** delivered, awaiting review (`HANDOFF.md`). Criteria met at the reference solver; not met for solver sensitivity (5 m/s torso) or on held-out phases at 8 m/s (peg load).
-- **Recommended next experiment (needs authorization):** (1) measure why the unchanged rider's acceleration depends on step size and iterations, without changing the solver; (2) then re-state
-  the baseline and targets at a setting where they converge; (3) search again, choosing on one phase set and judging on another, watching knee torque headroom.
+## Current milestone (latest delivered work): rider intelligence Stage 3B-b.1, sensitivity investigation
+- **Status:** delivered, awaiting review (`HANDOFF.md`). Measurement only; findings in `RIDER_SENSITIVITY_B1.md`.
+- **Stage 3B-b:** its torso criterion was set from an under-converged baseline and needs re-stating before any new search.
+- **Recommended next experiment (needs authorization):** measure the unchanged-rider baseline at 160 iterations, both timesteps and all phases, then re-state targets.
 - **Carried into Stage 3B-c, mandatory before it:** stable event identity (1 of 18 runs split) and cached environment sampling (about 13 ms with 24 objects in the path). The 1.0 s
   timing envelope is accepted; errors from 1.0 to 1.5 s remain documented and `test_i` still fails.
 - **Not authorized:** Stage 3B-c, Stage 4, M3 Stage 3B1 and later.
