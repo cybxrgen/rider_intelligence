@@ -162,6 +162,16 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - VERIFIED: unfiltered largest step-to-step change in longitudinal load 0.25..1.0 m/s^2, with a 0.03 s filter 0.08..0.25. Cost about 0.12 ms state + 0.035 ms load per step, p99 total under 0.3 ms (shared single-core container, not the target machine).
 - Not available: rider steering torque counts hand grips only; prediction, planning, allocation, impedance and actuation do not exist. Filter time constant not chosen (default 0).
 
+### GIRC Stage 2 (motion prediction)
+- VERIFIED: full suite 829 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse. Three scenes ran 240 frames without script errors.
+- VERIFIED, held-out manoeuvres (`Tests/girc_prediction/held_out.csv`, all groups pooled, RMS): position 0.076 m at 0.5 s, 0.33 m at 1 s, 1.61 m at 2 s; speed 0.16 / 0.38 / 1.01 m/s; roll 0.037 / 0.074 / 0.112 rad.
+- Skill over persistence positive in EVERY group only for: position at 1 s, speed at 1 to 2 s, pitch at 0.1 s, vertical load at 0.1 to 1 s.
+- No better than holding the present value: long accel, yaw rate, steering (the model holds them; fitted steering time constant is 0), longitudinal load.
+- Worse than persistence: LATERAL load at all horizons (pooled skill -0.35 to -1.17), and roll in straight, steady turn, braking and accelerating groups (small absolute errors). Do not use predicted lateral load.
+- Divergence peaks about 0.92 in an undisturbed run after launch; tyre loss 19, suspension change 4.5, new steering command 3.5. A 2 rad/s kick to the steering body did not rise above the baseline.
+- Cost about 0.30 ms median, 0.39 ms p99 per call (shared single-core container).
+- Limitations: frozen steering articulation; no suspension, tyre or bump-effect model; confidence uncalibrated; manoeuvres are flat ground, 11/20/30 m/s held out, driven by the old steering pose.
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

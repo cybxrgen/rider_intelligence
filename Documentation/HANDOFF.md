@@ -1,21 +1,20 @@
 # Handoff
 
 ## 1. Assignment
-Gravito-Inertial Rider Controller (GIRC), staged with validation gates. This delivery: Stage 0 audit and Stage 1 only.
+GIRC Stage 2: read-only motion prediction and environment integration, plus Stage 1 data-quality items. Stop after delivery.
 
 ## 2. Status
-Branch `girc-stage1-state-load` from `e2a545a` (`main` at delivery). One local commit, not pushed.
-VERIFIED: state estimator, load estimator, 16 tests, probe. Suite 820 passed, 35 failed (same 35 as the unmodified base).
-Nothing existing under `Simulation/` changed; nothing is connected to scenes or actuators. No visual inspection.
+Branch `girc-stage2-prediction` from `69456e5` (Stage 1, PR #13; not yet in `main` at delivery). One local commit, not pushed.
+Stage 1 items done: support coverage/validity, per-sample segment error (rms 0.0014, max 0.0059 m/s^2), orientation and velocity
+in the read-only check, state lifetime documented. Results and limitations: `PROJECT_STATE.md`, GIRC Stage 2.
 
-## 3. Findings for Stage 2/3
-- Parked chassis sits about 5 deg nose-up: brace demand must be relative to the seated rest attitude, not to zero.
-- Coordinated cornering appears as vertical load in the chassis frame, not lateral load.
-- `previous_state` cannot be used for differences inside a force provider.
+## 3. Note on method
+Metrics were written in the eval tool before the first run; time constants were chosen on tuning manoeuvres. Held-out results were
+looked at once and nothing was retuned afterwards. The disturbance test was changed after its first run (steering kick replaced by a command change).
 
 ## 4. Open
-Acceptance thresholds for Stage 2 are not set. Acceleration filter not chosen. Interface gaps: `ARCHITECTURE.md`, GIRC section.
-The 8 to 9 Hz steering oscillation of the old pose system is untouched.
+Lateral load forecast is worse than persistence. Yaw rate, acceleration and steering have no predictive model. No acceptance
+thresholds for planner use. Player intent preview not used.
 
 ## 5. Next action
-User review of Stage 1; then Stage 2 (extend `RiderTrajectoryPredictor`, define prediction error measures before judging them).
+User review. Any fix to the lateral forecast must be chosen on tuning data and confirmed on NEW held-out manoeuvres.

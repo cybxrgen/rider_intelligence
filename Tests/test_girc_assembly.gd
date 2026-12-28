@@ -27,7 +27,10 @@ func test_a_observation_changes_nothing() -> void:
 		l.update_rider_points(watched.bike, watched.rider)
 		l.estimate(s)
 	for i in plain.world.bodies.size():
-		check(plain.world.bodies[i].position == watched.world.bodies[i].position, "bit-identical body %d" % i)
+		var p = plain.world.bodies[i]
+		var w = watched.world.bodies[i]
+		check(p.position == w.position and p.orientation == w.orientation and p.linear_velocity == w.linear_velocity
+			and p.angular_velocity == w.angular_velocity, "bit-identical pose and velocity, body %d" % i)
 
 
 func test_b_telemetry_on_the_ground() -> void:
@@ -92,14 +95,15 @@ func test_d_grip_torque_sign_and_value() -> void:
 
 
 ## The segment formula (chassis state plus measured relative motion) against each rider body's own world acceleration,
-## averaged over 0.5 s. The difference is the O(dt) error of composing backward differences in a turning frame.
+## sample by sample over 0.5 s. The difference is the O(dt) error of composing backward differences in a turning frame.
 func test_e_segment_apparent_gravity_matches_body_motion() -> void:
 	var rig := _rig()
 	var e := Estimator.new()
 	var l := Load.new()
 	var previous: Dictionary = {}
 	var worst: float = 0.0
-	var sum: Dictionary = {}
+	var squares: float = 0.0
+	var samples: int = 0
 	for i in 120:
 		rig.world.step()
 		var s = e.read(rig.bike, rig.rider)
@@ -111,10 +115,12 @@ func test_e_segment_apparent_gravity_matches_body_motion() -> void:
 			var v: Vector3 = rig.rider.bodies[name].linear_velocity
 			if i >= 60:
 				var truth: Vector3 = rig.bike.chassis.orientation.inverse() * (rig.world.config.gravity - (v - previous[name]) / rig.world.config.fixed_timestep)
-				sum[name] = sum.get(name, Vector3.ZERO) + (l.point(name).apparent_gravity - truth)
+				var error: float = (l.point(name).apparent_gravity - truth).length()
+				worst = maxf(worst, error)
+				squares += error * error
+				samples += 1
 			previous[name] = v
-	for name in sum:
-		worst = maxf(worst, (sum[name] / 60.0).length())
-	print("worst mean segment g_app error: %f m/s^2" % worst)
-	check(l.relative_complete, "relative motion measured")
-	check(worst < 0.25, "segment apparent gravity within 0.25 m/s^2 (worst %f)" % worst)
+	var rms: float = sqrt(squares / samples)
+	print("segment g_app error per sample: rms %f max %f m/s^2" % [rms, worst])
+	check(l.relative_complete and l.support_valid, "complete support set")
+	check(rms < 0.25 and worst < 1.0, "per-sample segment error (rms %f max %f)" % [rms, worst])

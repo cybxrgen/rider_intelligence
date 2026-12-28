@@ -462,6 +462,13 @@ Update order: one `read()` per completed fixed step, then `update_rider_points()
 of the estimator's own samples (`body.previous_state` equals the current state inside a force provider). The state carries no
 player command; every field has frame, unit, sign, source (`RiderDynamicState.FIELDS`) and confidence, unavailable = NAN.
 
+### Stage 2: motion prediction (read-only)
+`MotorcycleMotionPredictor` EXTENDS `RiderTrajectoryPredictor`; path, timing and validity are the base class's. Inputs per step:
+`RiderMotionState`, `RiderDynamicState`, optionally an already updated encounter estimator (no sampling of its own). Output
+`RiderPrediction`: copies at 0.1 to 2 s with per-signal validity and heuristic confidence; load is split into attitude gravity,
+path inertial and a decaying measured residual. A divergence score (error of the 0.25 s forecast) lowers confidence.
+No player intent is used. Support figures (load estimator) are NAN unless the rider point set is complete (`support_valid`).
+
 ### Interface map for later stages (inspected, not implemented)
 | Need | Existing path | Gap |
 |---|---|---|

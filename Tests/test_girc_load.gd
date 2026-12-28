@@ -83,6 +83,16 @@ func test_g_angular_and_centripetal_terms() -> void:
 	l.estimate(_sample(Quaternion.IDENTITY, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, 3.0)))
 	check_vec3_near(l.point("head").apparent_gravity, G + Vector3(3, 0, 0), 1e-4, "roll acceleration left throws the head right")
 	check_vec3_near(l.tangential, Vector3(3, 0, 0), 1e-4, "tangential part")
+	check(not l.support_valid and is_nan(l.support_force.x), "unknown coverage: no support figure")
+	l.expected_mass = 10.0
+	l.estimate(_sample(Quaternion.IDENTITY, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, 3.0)))
+	check(not l.support_valid, "half covered")
+	check_near(l.coverage, 0.5, 1e-6, "coverage")
+	l.expected_mass = 5.0
+	l.estimate(_sample(Quaternion.IDENTITY, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, 3.0)))
+	check(l.support_valid, "fully covered")
+	var empty := _load(_sample(Quaternion.IDENTITY, Vector3.ZERO, Vector3.ZERO))
+	check(is_nan(empty.support_force.y), "no points is not zero force")
 	check_vec3_near(l.support_force, -(G + Vector3(3, 0, 0)) * 5.0, 1e-3, "support demand")
 	check_vec3_near(l.support_moment, Vector3(0, 1, 0).cross(l.support_force), 1e-3, "support moment")
 

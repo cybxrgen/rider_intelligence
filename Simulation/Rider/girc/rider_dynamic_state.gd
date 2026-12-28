@@ -5,6 +5,9 @@ extends RefCounted
 ## Frames: "chassis" = chassis body axes (+X right, +Y up, -Z forward), origin at the chassis BODY centre of mass.
 ## "world" = +Y up. SI units. Signs: lean/roll + left; pitch + nose up; yaw + left; steering + left.
 ##
+## Lifetime: the estimator owns ONE instance and overwrites it on every read(). A consumer that needs an earlier value
+## must copy the value; keeping a reference to this object keeps only the present.
+##
 ## Availability: confidence[field] == 0 means unavailable or invalid, and the value is then NAN (never a silent zero).
 
 ## field -> [frame, unit, sign, source]

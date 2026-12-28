@@ -11,6 +11,9 @@ extends RefCounted
 ##
 ## Support demand: force the supports (seat, pegs, grips) must give the rider to hold this motion, sum m (a - g), and its
 ## moment about the chassis COM. It omits each segment's own rate of spin angular momentum.
+## Coverage: support_force / support_moment are valid (support_valid) only when the points cover expected_mass completely,
+## every relative acceleration is measured and the rider points are from this sample. Otherwise they are NAN.
+## update_rider_points() sets expected_mass; a caller adding its own points must set it.
 
 class Point:
 	extends RefCounted
@@ -45,6 +48,11 @@ var coriolis: Vector3
 var relative: Vector3
 var support_force: Vector3
 var support_moment: Vector3
+var support_valid: bool = false
+## Mass the point set should represent (kg); 0 = unknown, support then invalid.
+var expected_mass: float = 0.0
+## Mass of the points / expected_mass, 0 when unknown.
+var coverage: float = 0.0
 ## False when some point's relative acceleration is unknown: those points omit it, `relative` is NAN, confidence halves.
 var relative_complete: bool = true
 var points: Array = []
@@ -128,12 +136,23 @@ func estimate(s) -> bool:
 	if not relative_complete:
 		relative = Vector3(NAN, NAN, NAN)
 		confidence *= 0.5
+	coverage = mass / expected_mass if expected_mass > 0.0 else 0.0
+	support_valid = not points.is_empty() and absf(coverage - 1.0) < 1.0e-4 and relative_complete \
+		and (is_nan(_points_time) or _points_time == time)
+	if not support_valid:
+		support_force = Vector3(NAN, NAN, NAN)
+		support_moment = Vector3(NAN, NAN, NAN)
 	return true
 
 
 ## Fills the points from the rider's bodies: position and velocity relative to the chassis, a_rel from the difference of
 ## v_rel between calls. Call once per sample, before estimate().
 func update_rider_points(bike, rider) -> void:
+	if rider == null or rider.bodies.is_empty():
+		points.clear()
+		expected_mass = 0.0
+		_points_time = NAN
+		return
 	var chassis = bike.chassis
 	var inv: Quaternion = chassis.orientation.inverse()
 	var w: Vector3 = chassis.angular_velocity
@@ -143,6 +162,7 @@ func update_rider_points(bike, rider) -> void:
 		for body_name in rider.spec.BODY_NAMES:
 			add_point(body_name, rider.bodies[body_name].mass, Vector3.ZERO)
 		_points_time = NAN
+	expected_mass = rider.total_mass()
 	var dt: float = now - _points_time
 	if dt == 0.0:
 		return
@@ -163,6 +183,8 @@ var _points_time: float = NAN
 func _clear() -> void:
 	var nan := Vector3(NAN, NAN, NAN)
 	confidence = 0.0
+	support_valid = false
+	coverage = 0.0
 	apparent_gravity = nan
 	direction = nan
 	magnitude = NAN
