@@ -478,6 +478,12 @@ they are recorded in diagnostics and at present drive NO objective. Balance uses
 bracing uses the measured inertial longitudinal acceleration, so attitude gravity and pedal inputs cannot trigger it.
 Not present: allocation, impedance, pose manifold, steering effort, controlled mode.
 
+### Diagnostics and viewer (follow-up)
+`GircShadowObserver.snapshot()` is an independent, structured copy of one update. `Simulation/Debug/girc_tap.gd` (a force
+provider applying no force) runs the observer once per step; `girc_recorder.gd` keeps at most 60 s at 20 Hz; `girc_view.gd`
+renders snapshots only. The observer now owns the encounter estimator (10 Hz, along the path of the same sample). Scene:
+`Scenes/girc_debug.tscn` (`-- --no-girc` removes the pipeline). Readiness needs environment status CLEAR or ENCOUNTERS.
+
 ### Interface map for later stages (inspected, not implemented)
 | Need | Existing path | Gap |
 |---|---|---|

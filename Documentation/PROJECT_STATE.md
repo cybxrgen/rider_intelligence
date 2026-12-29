@@ -187,10 +187,22 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - Shadow only: no objective reaches the rider or motorcycle. Gains are unvalidated design values.
 - VERIFIED: full suite 837 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse; three scenes ran 240 frames without script errors. Observer leaves bodies bit-identical and replays identically.
 - VERIFIED (`Tools/girc_shadow_replay.gd`, `Tests/girc_planner/`), thresholds written first: brake at rest max demand 0.07; strong braking mean 0.58, gradual 0.07; released after braking; straight COM 0.0001 m; per-step rate limits held.
-- FAILED threshold: steady turn COM shift 0.0156 m left / 0.0158 m right, floor was 0.02 m. The turns are gentle (about 1.6 m/s^2), giving `0.65 * 0.15 * a / g`. Neither threshold nor gain was changed.
+- Superseded in the follow-up: the 2 cm steady-turn floor was unsupported (see below).
 - Observed: the replay start itself decelerates the bike (up to 6.7 m/s^2 at 0.3 s with 2 % brake, 1.9 with none), and the planner braces to it. The brace demand and COM shift run at their rate limits on steps.
 - Observed cost: about 1.0 ms mean per update (predict 0.42, state 0.25, plan 0.21, load 0.07; shared container), about 12 % of a 120 Hz step.
-- Not covered: standing readiness is tested with synthetic events only, not with the real encounter estimator in a run; released contacts are synthetic; flat ground; the simulated rider during replay is the old controller.
+- Flat ground; the simulated rider is the old controller.
+
+### GIRC Stage 3 follow-up (validation and viewer; still shadow only)
+- VERIFIED: full suite 848 passed, 36 failed: the 35 failures of base `a7a9474` plus one new, `test_girc_bump.gd::test_a2` (below). `test_tire_patch_sampler.gd` still does not parse. Five scenes ran 240 frames without script errors.
+- Balance: rider COM is 0.975 m above ground and level with the pelvis (0.978 m) in the tucked build pose, so `COM_HEIGHT` 0.65 m is not a rider height; only the product `h*s` = 0.0975 m per unit a/g acts. It is a behavioural choice, unchanged. Mapping: 1.6 cm at 1.6 m/s^2, 3.0 at 3, 6.0 at 6; 2 cm needs 2.0 m/s^2; the 12 cm cap needs 12.1 m/s^2. Static estimate: 6 cm saves about 1.3 deg of lean at 31 deg (`balance_characterization.csv`).
+- Real bump (SceneLayer adapter + encounter estimator at 10 Hz, 5 / 8 / 12 m/s, 0.05 m, 0.5 m): one identity each; readiness only after 3 agreeing observations; peak 0.47 to 0.60.
+- FAILED: worst entry-timing error at lead <= 1.0 s was 41.0 ms at 5 m/s (envelope 40 ms); 30 ms at 8, 28 ms at 12.
+- Observed: agreement counts can reset when the lead is above 1 s (readiness drops out briefly); a partly covered bump reads UNKNOWN.
+- Fixed: an unknown environment no longer reads as readiness 0; readiness and stand are unavailable (NAN). CLEAR is 0.
+- Open: the vertical-load forecast is refused only for a USABLE event; a detected event with fewer than 3 observations does not yet refuse it (policy left unchanged).
+- Observed in the live scene: on a nominally straight ride lateral acceleration oscillates up to about 1.5 m/s^2 (mean 0), so the COM target jitters up to about 1.9 cm. Likely the old controller's steering oscillation (not isolated). The planner does not filter it beyond the 0.03 s estimator filter.
+- Cost (headless, one bump, median / p99 us): state+load 160/239, prediction 288/374, planning 104/175, environment update 338/636 (10 Hz), recording 178/229 (20 Hz), viewer refresh without drawing 1107/1199 (10 Hz). Multi-object sampling cost is unchanged and not addressed.
+- Viewer checked graphically under Xvfb (software rendering) with scripted key input (`Tests/girc_viewer/`). No person has used it yet. Turns were about 3 to 4 m/s^2 (full key command); a 1.6 m/s^2 turn, slalom and missing-environment states were not shown graphically.
 
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.

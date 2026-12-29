@@ -22,6 +22,12 @@ class Event:
 	var observations: int
 	## Accepted by the estimator, fresh, and seen at least three times. Anything else must not be acted on.
 	var usable: bool
+	var accepted: bool
+	var known: bool
+	var age: float
+	var estimator_confidence: float
+	var source_ids: Array = []
+	var reasons: PackedStringArray = PackedStringArray()
 
 var time: float = NAN
 ## One confidence covers a whole vector. apparent_gravity has 0 because its lateral axis has no validated forecast.
@@ -33,6 +39,11 @@ var divergence: float = 0.0
 var values: Dictionary = {}
 var confidence: Dictionary = {}
 var events: Array = []
+## Environment horizon at `time`: "CLEAR" (evaluated, nothing found up to clear_time), "ENCOUNTERS", or "UNKNOWN"
+## (not evaluated, incomplete, unsupported or stale). An empty event list alone never means clear.
+var environment_status: String = "UNKNOWN"
+var environment_age: float = NAN
+var clear_time: float = 0.0
 
 
 func _init() -> void:
@@ -48,6 +59,9 @@ func _init() -> void:
 
 func clear() -> void:
 	events.clear()
+	environment_status = "UNKNOWN"
+	environment_age = NAN
+	clear_time = 0.0
 	for k in HORIZONS.size():
 		for name in SIGNALS:
 			put(name, k, NAN if name in SCALARS else Vector3(NAN, NAN, NAN), 0.0)

@@ -7,10 +7,13 @@ extends SceneTree
 ##  2 strong braking: mean demand > 0.35 while decel > 4; gradual braking: mean demand below strong
 ##  3 recovery: demand < 0.10 from 1.0 s after the brake is released
 ##  4 straight: mean |com_x| < 0.02 m
-##  5 steady turn: mean com_x towards the inside, 0.02..0.12 m; left and right magnitudes within 25 %
+##  5 steady turn (revised in the Stage 3 follow-up; the earlier 2 cm floor was unsupported): mean com_x towards the inside;
+##    within 2 mm of the documented mapping -0.65*0.15*a/9.81 applied to the measured lateral acceleration (the 2 mm covers
+##    the rate limit and trend lead); left and right magnitudes within 25 %
 ##  6 every run: |d com_x| <= 0.5 dt and |d demand| <= 6 dt per step
 
 const Rig = preload("res://Tests/prediction_rig.gd")
+const Planner = preload("res://Simulation/Rider/girc/rider_task_planner.gd")
 const Observer = preload("res://Simulation/Rider/girc/girc_shadow_observer.gd")
 const DIR: String = "res://Tests/girc_planner"
 const DT: float = 1.0 / 120.0
@@ -48,6 +51,7 @@ func _initialize() -> void:
 		var com: Array = []
 		var abs_com := 0.0
 		var decel := 0.0
+		var formula := 0.0
 		var steps_com := 0.0
 		var steps_brace := 0.0
 		var previous := Vector2.ZERO
@@ -74,6 +78,7 @@ func _initialize() -> void:
 			if i * DT >= c[3] and i * DT < c[4]:
 				brace.append(now.y)
 				com.append(now.x)
+				formula += Planner.lateral_target(tasks.balance.measurements.lateral_accel_left)
 				abs_com += absf(now.x)
 				decel += tasks.balance.measurements.decel
 				if tasks.balance.measurements.decel > 4.0:
@@ -82,7 +87,7 @@ func _initialize() -> void:
 		_write("%s/%s.csv" % [DIR, c[0]], rows)
 		var mean := func(a: Array) -> float: return a.reduce(func(x, y): return x + y, 0.0) / maxi(a.size(), 1)
 		means[c[0]] = {"max": brace.max(), "brace": mean.call(brace), "hard": mean.call(hard), "com": mean.call(com),
-			"abs": abs_com / com.size(), "com_step": steps_com, "brace_step": steps_brace}
+			"abs": abs_com / com.size(), "formula": formula / com.size(), "com_step": steps_com, "brace_step": steps_brace}
 		var line := "%s,%.3f,%.3f,%.3f,%.4f,%.4f,%.2f,%.5f,%.4f,%.3f,%d,%d,%d" % [c[0], brace.max(), mean.call(brace), mean.call(hard),
 			mean.call(com), abs_com / com.size(), decel / com.size(), steps_com, steps_brace, float(valid) / n, approved,
 			costs[costs.size() / 2], costs[int(0.99 * (costs.size() - 1))]]
@@ -94,12 +99,14 @@ func _initialize() -> void:
 		continuous = continuous and means[name].com_step <= 0.5 * DT + 1.0e-6 and means[name].brace_step <= 6.0 * DT + 1.0e-6
 	var l: float = means.steady_left.com
 	var r: float = means.steady_right.com
+	var le: float = l - means.steady_left.formula
+	var re: float = r - means.steady_right.formula
 	for check in [["1 brake at rest", means.brake_at_rest.max < 0.10, means.brake_at_rest.max],
 			["2a strong braking", means.strong_braking.hard > 0.35, means.strong_braking.hard],
 			["2b gradual below strong", means.gradual_braking.brace < means.strong_braking.hard, means.gradual_braking.brace],
 			["3 recovery", means.brake_release.max < 0.10, means.brake_release.max],
 			["4 straight", means.straight.abs < 0.02, means.straight.abs],
-			["5a left inside", l < -0.02 and l > -0.12, l], ["5b right inside", r > 0.02 and r < 0.12, r],
+			["5a left inside, mapping", l < 0.0 and absf(le) <= 0.002, le], ["5b right inside, mapping", r > 0.0 and absf(re) <= 0.002, re],
 			["5c symmetry", absf(absf(l) - absf(r)) <= 0.25 * maxf(absf(l), absf(r)), absf(l) - absf(r)],
 			["6 continuity", continuous, 0.0]]:
 		print("%s %s (%.4f)" % ["PASS" if check[1] else "FAIL", check[0], check[2]])

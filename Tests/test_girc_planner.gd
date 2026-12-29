@@ -152,7 +152,10 @@ func test_f_event_readiness_and_ownership() -> void:
 	e.confidence = 1.0
 	e.observations = 3
 	e.usable = true
+	e.accepted = true
+	e.known = true
 	p.events.append(e)
+	p.environment_status = "ENCOUNTERS"
 	var out = _settle(0.0, 0.0, 0.0, Callable(), p)
 	check(out.posture.stand > 0.5 and out.event_readiness.event_identity == 7, "ready for the event")
 	check(_settle(0.0, 0.0, 0.0, func(s): s.put("peg_held_left", false), p).posture.stand == 0.0, "needs both pegs")
@@ -166,3 +169,47 @@ func test_f_event_readiness_and_ownership() -> void:
 	var b := _state(DT, 5.0, 5.0)
 	planner.plan(b[0], b[1])
 	check(first.timestamp == 0.0 and first.bracing.total_demand == 0.0, "published sets are not mutated later")
+
+
+func test_g_balance_follows_the_documented_mapping() -> void:
+	var previous := 0.0
+	for a in [0.0, 1.6, 3.0, 6.0, 9.0, 12.0, 15.0]:
+		var left: float = _settle(a, 0.0).balance.desired_com_displacement.x
+		var right: float = _settle(-a, 0.0).balance.desired_com_displacement.x
+		var expected: float = -minf(0.65 * 0.15 * a / 9.81, 0.12)
+		check_near(left, expected, 1e-4, "formula at %s" % a)
+		check_near(right, -left, 1e-5, "mirrored at %s" % a)
+		check(left <= previous + 1e-9, "monotone at %s" % a)
+		previous = left
+	check_near(previous, -0.12, 1e-6, "cap")
+	check_near(Planner.lateral_target(1.6), -0.015902, 1e-5, "1.6 m/s^2 is 1.6 cm, not 2")
+	check_near(Planner.lateral_target(2.0 * 9.81 / 9.75), -0.02, 1e-5, "2 cm needs a = 0.02 g / (h s)")
+
+
+func test_h_unknown_environment_is_unavailable_not_zero() -> void:
+	var p := Prediction.new()
+	var out = _settle(0.0, 0.0, 0.0, Callable(), p)
+	check(not out.event_readiness.validity and is_nan(out.event_readiness.standing_readiness) and is_nan(out.posture.stand), "UNKNOWN")
+	check(is_finite(out.posture.neutral), "other posture objectives remain")
+	p.environment_status = "CLEAR"
+	out = _settle(0.0, 0.0, 0.0, Callable(), p)
+	check(out.event_readiness.validity and out.event_readiness.standing_readiness == 0.0 and out.posture.stand == 0.0, "CLEAR is zero")
+
+
+func test_i_lean_and_braking_suppress_readiness() -> void:
+	var p := Prediction.new()
+	var e := Prediction.Event.new()
+	e.id = 1
+	e.time_to_contact = 0.6
+	e.height = 0.08
+	e.confidence = 1.0
+	e.observations = 3
+	e.usable = true
+	e.accepted = true
+	p.events.append(e)
+	p.environment_status = "ENCOUNTERS"
+	var upright = _settle(0.0, 0.0, 0.0, Callable(), p)
+	var leaned = _settle(9.0, 0.0, 0.0, Callable(), p)
+	check(leaned.event_readiness.standing_readiness == 0.0 and upright.posture.stand > 0.5, "lean gate")
+	var braked = _settle(0.0, 8.0, 0.0, Callable(), p)
+	check(braked.posture.stand < 1e-6 and braked.event_readiness.standing_readiness > 0.5, "braking removes the stand objective")

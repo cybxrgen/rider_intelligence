@@ -1,0 +1,7 @@
+component,n,median_us,p95_us,p99_us,max_us
+state_load,599,160,206,239,637
+prediction,599,288,346,374,3345
+planning,599,104,144,175,610
+environment (10 Hz updates),49,338,611,636,651
+recording (20 Hz samples),99,178,214,229,260
+viewer refresh (10 Hz),49,1107,1186,1199,2586

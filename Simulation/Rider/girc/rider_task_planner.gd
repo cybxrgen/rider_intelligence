@@ -30,6 +30,18 @@ var _decel: float = NAN
 var _lateral: float = NAN
 
 
+## The documented balance mapping: desired lateral COM displacement (m, + right) for a measured lateral acceleration
+## (m/s^2, + left). -height * share * a / g, limited to MAX_LATERAL.
+static func lateral_target(a_left: float, share: float = LEAN_SHARE, height: float = COM_HEIGHT) -> float:
+	return clampf(-height * share * a_left / G, -MAX_LATERAL, MAX_LATERAL)
+
+
+static func parameters() -> Dictionary:
+	return {"COM_HEIGHT": COM_HEIGHT, "LEAN_SHARE": LEAN_SHARE, "MAX_LATERAL": MAX_LATERAL, "MAX_REARWARD": MAX_REARWARD,
+		"COM_RATE": COM_RATE, "DEAD": DEAD, "FULL": FULL, "TREND_LEAD": TREND_LEAD, "RISE_RATE": RISE_RATE,
+		"FALL_RATE": FALL_RATE}
+
+
 func reset() -> void:
 	_time = NAN
 	_out.clear()
@@ -99,31 +111,59 @@ func plan(state, load, prediction = null):
 	var legs: float = (float(held.left_peg) + float(held.right_peg)) * 0.5
 	var arms: float = (float(held.left_grip) + float(held.right_grip)) * 0.5
 
-	# Event readiness: the best usable encounter event, only with full support and near upright.
+	# Event readiness: only with an evaluated environment; the best event that passes every gate.
 	var ready: float = NAN
 	var event_id: int = -1
 	var event_time: float = NAN
-	var event_valid: bool = prediction != null and prediction.time == state.time and state.is_valid("roll") \
-		and state.is_valid("forward_speed")
-	if event_valid:
-		ready = 0.0
+	var environment: String = prediction.environment_status if prediction != null and prediction.time == state.time else "UNKNOWN"
+	var why: String = ""
+	if environment == "UNKNOWN":
+		why = "environment UNKNOWN: not evaluated, incomplete, unsupported or stale"
+	elif not (state.is_valid("roll") and state.is_valid("forward_speed")):
+		why = "roll or speed unavailable"
+	var event_valid: bool = why.is_empty()
+	var seen: Array = []
+	if prediction != null and prediction.time == state.time:
 		for event in prediction.events:
-			if not event.usable or event.observations < 3 or not is_finite(event.time_to_contact):
-				continue
 			var t: float = event.time_to_contact
-			var window: float = clampf((t - 0.05) / 0.2, 0.0, 1.0) * clampf((1.5 - t) / 0.5, 0.0, 1.0)
-			var value: float = window * clampf(event.height / 0.08, 0.0, 1.0) * event.confidence \
-				* clampf((0.6 - absf(state.roll)) / 0.25, 0.0, 1.0) * float(legs == 1.0) * arms
-			if state.forward_speed > 2.0 and value > ready:
+			var window: float = clampf((t - 0.05) / 0.2, 0.0, 1.0) * clampf((1.5 - t) / 0.5, 0.0, 1.0) if is_finite(t) else 0.0
+			var upright: float = clampf((0.6 - absf(state.roll)) / 0.25, 0.0, 1.0) if state.is_valid("roll") else 0.0
+			var rejection: PackedStringArray = []
+			if not event.accepted:
+				rejection.append("not accepted by the estimator (unknown or stale)")
+			if event.observations < 3:
+				rejection.append("%d of 3 agreeing observations" % event.observations)
+			if window <= 0.0:
+				rejection.append("outside the 0.05 to 1.5 s time window")
+			if legs < 1.0:
+				rejection.append("a foot peg is not held")
+			if arms <= 0.0:
+				rejection.append("no grip held")
+			if upright <= 0.0:
+				rejection.append("leaned too far")
+			if not (state.is_valid("forward_speed") and state.forward_speed > 2.0):
+				rejection.append("too slow")
+			var value: float = 0.0
+			if event_valid and event.usable and rejection.is_empty():
+				value = window * clampf(event.height / 0.08, 0.0, 1.0) * event.confidence * upright * arms
+			seen.append({"identity": event.id, "observations": event.observations, "accepted": event.accepted,
+				"known": event.known, "usable": event.usable, "age": event.age, "time_to_contact": t, "height": event.height,
+				"length": event.length, "confidence": event.confidence, "estimator_confidence": event.estimator_confidence,
+				"source_ids": event.source_ids, "estimator_reasons": event.reasons, "rejection": rejection, "readiness": value,
+				"window_factor": window, "upright_factor": upright})
+			if event_valid and value > ready if is_finite(ready) else event_valid:
 				ready = value
-				event_id = event.id
-				event_time = t
+				event_id = event.id if value > 0.0 else -1
+				event_time = t if value > 0.0 else NAN
+	if event_valid and not is_finite(ready):
+		ready = 0.0
+	if event_valid and ready <= 0.0:
+		why = "path evaluated clear" if environment == "CLEAR" else "no event passes every gate"
 
 	# Objectives. The two arms' share of braking falls back on trunk and legs when a hand is off.
 	var total: float = maxf(braking, 0.6 * driving) if fresh else NAN
 	var target: Dictionary = {
-		"com_x": clampf(-COM_HEIGHT * LEAN_SHARE * (lateral_left + clampf(lateral_trend * TREND_LEAD, -1.0, 1.0)) / G,
-			-MAX_LATERAL, MAX_LATERAL) if fresh else NAN,
+		"com_x": lateral_target(lateral_left + clampf(lateral_trend * TREND_LEAD, -1.0, 1.0)) if fresh else NAN,
 		"com_z": MAX_REARWARD * (braking - 0.5 * driving) if fresh else NAN,
 		"brace": total,
 		"trunk": clampf(total * (1.3 - 0.3 * arms), 0.0, 1.0) if fresh else NAN,
@@ -131,7 +171,7 @@ func plan(state, load, prediction = null):
 		"leg": clampf(maxf(braking, vertical) * (1.3 - 0.3 * arms), 0.0, 1.0) * float(legs > 0.0) if fresh else NAN,
 		"arm": 0.6 * total * arms if fresh else NAN,
 		"tuck": clampf((state.forward_speed - 20.0) / 15.0, 0.0, 1.0) * (1.0 - total) if fresh else NAN,
-		"stand": ready * (1.0 - braking) if fresh and event_valid else (0.0 if fresh else NAN),
+		"stand": ready * (1.0 - braking) if fresh and event_valid else NAN,
 		"crouch": maxf(vertical, 0.5 * ready if event_valid else 0.0) if fresh else NAN,
 	}
 	var value: Dictionary = {}
@@ -139,6 +179,7 @@ func plan(state, load, prediction = null):
 	for key in target:
 		var goal: float = target[key]
 		if not is_finite(goal):
+			_out.erase(key)
 			value[key] = NAN
 			rate[key] = NAN
 			continue
@@ -161,6 +202,7 @@ func plan(state, load, prediction = null):
 		"measurements": {"apparent_gravity_world": g_world, "lateral_accel_left": lateral_left, "roll": state.roll,
 			"pitch": state.pitch, "turn_rate": turn_rate, "angular_accel": state.angular_accel, "decel": decel,
 			"roll_minus_load_angle": mismatch},
+		"unscaled_x": -COM_HEIGHT * LEAN_SHARE * lateral_left / G if fresh else NAN, "target_x": target.com_x,
 		"constraints": {"max_lateral": MAX_LATERAL, "max_rearward": MAX_REARWARD, "max_rate": COM_RATE},
 	}
 	var brace: float = value.brace
@@ -169,15 +211,19 @@ func plan(state, load, prediction = null):
 		moving = maxf(moving, absf(rate[key]) / RISE_RATE if is_finite(rate[key]) else 0.0)
 	set_.posture = {
 		"valid": fresh, "priority": 0.5,
-		"neutral": 1.0 - maxf(maxf(brace, value.tuck), maxf(value.crouch, value.stand)) if fresh else NAN,
+		"neutral": 1.0 - maxf(maxf(brace, value.tuck), maxf(value.crouch, value.stand if is_finite(value.stand) else 0.0)) if fresh else NAN,
 		"tuck": value.tuck, "crouch": value.crouch, "stand": value.stand, "brace": brace,
 		"transition": moving if fresh else NAN,
 	}
 	set_.bracing = {"valid": fresh, "priority": 1.0 if fresh and brace > 0.3 else 0.6, "total_demand": brace,
-		"trunk_demand": value.trunk, "hip_demand": value.hip, "leg_support_demand": value.leg, "arm_support_demand": value.arm}
+		"trunk_demand": value.trunk, "hip_demand": value.hip, "leg_support_demand": value.leg, "arm_support_demand": value.arm,
+		"inputs": {"decel": decel, "decel_trend": trend, "braking": braking, "driving": driving, "vertical": vertical,
+			"apparent_gravity_magnitude": load.magnitude if fresh else NAN, "leg_availability": legs, "arm_availability": arms}}
 	set_.support = _support(state, held, value, lateral_left)
 	set_.event_readiness = {"validity": event_valid, "priority": 0.3, "standing_readiness": ready, "event_identity": event_id,
-		"time_to_event": event_time}
+		"time_to_event": event_time, "environment": environment, "reason": why, "events": seen,
+		"clear_time": prediction.clear_time if prediction != null else 0.0,
+		"braking_factor": 1.0 - braking if fresh else NAN}
 	set_.overall_confidence = balance_confidence if fresh else 0.0
 	set_.diagnostics = {
 		"apparent_gravity_chassis": load.apparent_gravity if fresh else nan3, "apparent_gravity_world": g_world,

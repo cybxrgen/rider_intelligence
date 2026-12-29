@@ -1,0 +1,13 @@
+01_brake_input_at_rest t=0.44 v=-0.0 roll=0.0 lat=-0.04 decel=-0.41 com_x=0.001 brace=0.00 stand=nan env=UNKNOWN brake_input=1.00
+02_bump_readiness_events t=5.14 v=5.8 roll=0.2 lat=1.25 decel=-0.64 com_x=-0.009 brace=0.00 stand=0.13 env=ENCOUNTERS brake_input=0.00
+02b_bump_readiness_prediction t=5.18 v=5.9 roll=-0.1 lat=0.29 decel=-0.68 com_x=-0.000 brace=0.00 stand=0.15 env=ENCOUNTERS brake_input=0.00
+03_straight t=6.99 v=6.7 roll=0.1 lat=-0.27 decel=-0.50 com_x=0.003 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+04_left_entry t=8.24 v=7.6 roll=4.7 lat=-0.61 decel=-0.45 com_x=0.007 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+05_left_steady t=9.39 v=8.1 roll=26.8 lat=3.67 decel=-0.33 com_x=-0.043 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+06_left_exit t=9.94 v=8.4 roll=18.4 lat=2.80 decel=-0.78 com_x=-0.024 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+07_right_steady t=11.71 v=9.5 roll=-23.8 lat=-2.97 decel=-0.60 com_x=0.027 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+08_reversal t=12.46 v=9.8 roll=3.2 lat=-0.50 decel=-0.33 com_x=-0.002 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+09_brake_in_turn t=14.46 v=9.5 roll=25.9 lat=4.70 decel=4.30 com_x=-0.041 brace=0.47 stand=0.00 env=CLEAR brake_input=1.00
+10_strong_braking t=17.11 v=5.5 roll=-0.4 lat=-1.55 decel=4.22 com_x=0.014 brace=0.51 stand=0.00 env=CLEAR brake_input=1.00
+11_brake_release t=18.31 v=4.7 roll=-0.3 lat=0.29 decel=-0.77 com_x=-0.002 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
+12_contacts_released t=18.91 v=5.0 roll=1.2 lat=0.19 decel=-0.14 com_x=-0.004 brace=0.00 stand=0.00 env=CLEAR brake_input=0.00
