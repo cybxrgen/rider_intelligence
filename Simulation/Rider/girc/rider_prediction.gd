@@ -4,7 +4,9 @@ extends RefCounted
 ## Confidence is a HEURISTIC, uncalibrated score for ranking and gating, never a probability.
 
 const HORIZONS: Array = [0.1, 0.25, 0.5, 1.0, 1.5, 2.0]
-const SCALARS: Array = ["speed", "long_accel", "heading", "yaw_rate", "roll", "roll_rate", "pitch", "steering"]
+## vertical_load = -apparent_gravity.y (m/s^2, chassis frame, + into the seat) with its OWN confidence, because the vector
+## is invalid as a whole. Which forecasts may be consumed, and at which horizons, is in rider_prediction_policy.gd.
+const SCALARS: Array = ["vertical_load", "speed", "long_accel", "heading", "yaw_rate", "roll", "roll_rate", "pitch", "steering"]
 const VECTORS: Array = ["position", "apparent_gravity", "gravity_part", "inertial_part", "residual_part"]
 const SIGNALS: Array = SCALARS + VECTORS
 

@@ -1,16 +1,17 @@
 # Handoff
 
 ## 1. Assignment
-GIRC Stage 2.1: diagnose and, only if justified, correct the lateral apparent-gravity forecast. Read-only. Stop after delivery.
+GIRC Stage 3: shadow predictive rider task planner. Stop at the Stage 3 gate.
 
 ## 2. Status
-Branch `girc-stage2.1-lateral` from `109f8e6` (Stage 2, PR #14). One local commit, not pushed.
-Outcome: no correction passed; persistence retained; lateral load unavailable for planner use. Details: `PROJECT_STATE.md`.
+Branch `girc-stage3-planner` from `e6fb998` (Stage 2.1, PR #15). One local commit, not pushed.
+Planner, task set, prediction policy, separate vertical-load forecast, observer, tests and replay done. Results and the one
+failed threshold: `PROJECT_STATE.md`.
 
-## 3. For a later attempt
-`held_out_lateral` has now been seen: any new candidate needs another held-out set. The unexplained part is how lateral load
-changes in the future; it may depend on future steering and command changes that the present state does not contain
-(hypothesis, not tested). A planner should use the measured lateral load, not a forecast.
+## 3. Open for review
+- Balance gain (`LEAN_SHARE` 0.15, `COM_HEIGHT` 0.65) and all brace thresholds are design values needing your judgement.
+- Brace uses inertial acceleration only; genuine pitch-dive gravity is excluded for lack of a seated rest reference.
+- Approved forecasts are recorded but unused by any objective.
 
 ## 4. Next action
-User review. No Stage 3 without a new assignment.
+User review. Stage 4 (allocator, impedance) needs a new assignment.

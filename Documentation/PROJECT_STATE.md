@@ -183,6 +183,15 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - Divergence (unchanged, diagnostic): median 0.28 to 0.38, p95 1.8 to 2.4, D > 1 (trust < 0.5) in 12 to 19 % of forecasts, up to 49 % in corner entry; scales x0.5 / x2 give 31 to 41 % / 4 to 8 %. Yaw rate and steering are most often the largest term. Acceleration and apparent gravity are not represented.
 - Other signals on the new set, positive in every group: position 0.1 to 0.5 s, speed 1 to 2 s, vertical load 0.1 to 1 s. Roll, roll rate, pitch, longitudinal load: none.
 
+### GIRC Stage 3 (shadow rider task planner)
+- Shadow only: no objective reaches the rider or motorcycle. Gains are unvalidated design values.
+- VERIFIED: full suite 837 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse; three scenes ran 240 frames without script errors. Observer leaves bodies bit-identical and replays identically.
+- VERIFIED (`Tools/girc_shadow_replay.gd`, `Tests/girc_planner/`), thresholds written first: brake at rest max demand 0.07; strong braking mean 0.58, gradual 0.07; released after braking; straight COM 0.0001 m; per-step rate limits held.
+- FAILED threshold: steady turn COM shift 0.0156 m left / 0.0158 m right, floor was 0.02 m. The turns are gentle (about 1.6 m/s^2), giving `0.65 * 0.15 * a / g`. Neither threshold nor gain was changed.
+- Observed: the replay start itself decelerates the bike (up to 6.7 m/s^2 at 0.3 s with 2 % brake, 1.9 with none), and the planner braces to it. The brace demand and COM shift run at their rate limits on steps.
+- Observed cost: about 1.0 ms mean per update (predict 0.42, state 0.25, plan 0.21, load 0.07; shared container), about 12 % of a 120 Hz step.
+- Not covered: standing readiness is tested with synthetic events only, not with the real encounter estimator in a run; released contacts are synthetic; flat ground; the simulated rider during replay is the old controller.
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

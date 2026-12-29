@@ -141,9 +141,15 @@ func _read_wheel(s: State, side: String, contact, tire, solved: bool) -> void:
 
 
 func _read_rider(s: State, bike, rider, dt: float, solved: bool) -> void:
-	for field in ["rider_steering_torque", "seat_load", "peg_load_right", "peg_load_left", "grip_load_right", "grip_load_left"]:
+	for field in ["rider_steering_torque", "seat_load", "peg_load_right", "peg_load_left", "grip_load_right", "grip_load_left",
+			"grip_held_right", "grip_held_left", "peg_held_right", "peg_held_left"]:
 		s.put_invalid(field)
-	if rider == null or not solved or rider.bodies.is_empty():
+	if rider == null or rider.bodies.is_empty():
+		return
+	for side in ["right", "left"]:
+		s.put("grip_held_" + side, rider.grips[side].gripped)
+		s.put("peg_held_" + side, rider.foot_grips[side].gripped)
+	if not solved:
 		return
 	var pivot: Vector3 = bike.steering_joint.world_anchor_a()
 	var axis: Vector3 = bike.steering_joint.world_axis_a()

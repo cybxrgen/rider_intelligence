@@ -120,6 +120,7 @@ func predict_motion(motion, dyn, encounters = null) -> RiderPrediction:
 		out.put("inertial_part", k, model[1], 0.0)
 		out.put("residual_part", k, rest, 0.0)
 		out.put("apparent_gravity", k, model[0] + model[1] + rest, 0.0)
+		out.put("vertical_load", k, -(model[0].y + model[1].y + rest.y), score)
 
 	if encounters != null:
 		for e in encounters.events:
