@@ -273,6 +273,17 @@ Chain: engine (scalar crank) -> clutch -> gearbox (primary x gear x final = G cr
 - **Rollback.** The drivetrain state is saved at the start of each step and restored by `reset_warm_start()` (called on every aborted step).
 - **Data status.** Only 147.1 kW @ 13,500 rpm and 112.4 N m @ 11,500 rpm (the Euro figure is quoted up to 113.3) are published; the rest of the torque curve, the inertia, friction, idle, clutch capacity, bite points, efficiency, shift time are estimates. The gear ratios are the previous-generation (2009-2014) crossplane R1 factory figures, not verified for the 2015+ engine.
 
+## Apparent gravity (GIRC)
+Chassis frame, origin at the chassis body COM. `a_p = a0 + alpha x r + omega x (omega x r) + 2 omega x v_rel + a_rel`, `g_app = g - a_p`.
+`v_rel`, `a_rel` are as seen in the chassis frame. Accelerations are backward differences taken in the world frame, then rotated; they
+lag by dt/2 plus the optional filter time constant. Longitudinal = `-g_app.z`, lateral = `g_app.x`, vertical = `-g_app.y`.
+Chassis attitude is included: a nose-up chassis at rest has a negative longitudinal component. In a coordinated turn lateral is about
+zero and vertical is `g / cos(lean)`. Support demand is `sum m (a_p - g)`; segment spin angular momentum is omitted.
+
+Reference points (GIRC forecasts): `RiderMotionState.velocity` is the chassis-fixed point lying at the rear contact
+(`velocity_at_point`), while `RiderDynamicState.linear_accel` is at the chassis COM. They differ by
+`alpha x r + omega x (omega x r)`; speed x yaw rate also omits the point's sideslip rate.
+
 ## Time
 - Fixed timestep default 1/120 s, independent of render rate. Accumulator with frame-time clamp and step cap to avoid a spiral of death.
 - Rendering interpolates between the previous and the published state: `alpha = accumulator / dt`.

@@ -156,6 +156,33 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - The suite intentionally prints many `ERROR:` lines from invalid-input tests; failures are only the `[FAIL]` lines and the exit code (see `TESTING.md`).
 
 
+### GIRC Stage 1 (read-only state and load estimation)
+- VERIFIED: full suite 820 passed, 35 failed; the 35 are the same tests as before the change; `test_tire_patch_sampler.gd` still does not parse. Three scenes ran 240 frames headless without script errors.
+- VERIFIED (`Tools/girc_state_probe.gd`, prototype, t = 0.5..2 s): parked chassis pitch 4.95 deg, longitudinal -0.71 m/s^2; full brake at rest -0.84; coasting 15 m/s -0.73; brake 0.3 +0.85; brake 0.8 +3.40; throttle 0.6 in gear 2 -4.0.
+- VERIFIED: unfiltered largest step-to-step change in longitudinal load 0.25..1.0 m/s^2, with a 0.03 s filter 0.08..0.25. Cost about 0.12 ms state + 0.035 ms load per step, p99 total under 0.3 ms (shared single-core container, not the target machine).
+- Not available: rider steering torque counts hand grips only; prediction, planning, allocation, impedance and actuation do not exist. Filter time constant not chosen (default 0).
+
+### GIRC Stage 2 (motion prediction)
+- VERIFIED: full suite 829 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse. Three scenes ran 240 frames without script errors.
+- VERIFIED, held-out manoeuvres (`Tests/girc_prediction/held_out.csv`, all groups pooled, RMS): position 0.076 m at 0.5 s, 0.33 m at 1 s, 1.61 m at 2 s; speed 0.16 / 0.38 / 1.01 m/s; roll 0.037 / 0.074 / 0.112 rad.
+- Skill over persistence positive in EVERY group only for: position at 1 s, speed at 1 to 2 s, pitch at 0.1 s, vertical load at 0.1 to 1 s.
+- No better than holding the present value: long accel, yaw rate, steering (the model holds them; fitted steering time constant is 0), longitudinal load.
+- Worse than persistence: LATERAL load at all horizons (pooled skill -0.35 to -1.17), and roll in straight, steady turn, braking and accelerating groups (small absolute errors). Do not use predicted lateral load.
+- Divergence peaks about 0.92 in an undisturbed run after launch; tyre loss 19, suspension change 4.5, new steering command 3.5. A 2 rad/s kick to the steering body did not rise above the baseline.
+- Cost about 0.30 ms median, 0.39 ms p99 per call (shared single-core container).
+- Limitations: frozen steering articulation; no suspension, tyre or bump-effect model; confidence uncalibrated; manoeuvres are flat ground, 11/20/30 m/s held out, driven by the old steering pose.
+
+### GIRC Stage 2.1 (lateral load forecast)
+- Result: NO validated lateral-load forecast. The predictor holds the present value; the vector has confidence 0.
+- VERIFIED: full suite 830 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse; three scenes ran 240 frames without script errors. Predict call 0.32 ms median, 0.50 ms p99 (shared container).
+- Measurement: Stage 2 compared a filtered forecast and baseline with a raw, centred 0.1 s truth. Now: instantaneous, filtered (tau 0.03 s, delay 0.034 s) as primary, raw as diagnostic. On the old set (`stage2_set_corrected.csv`, Stage 2 model) g_lat skill at 0.5 s is -0.97 pooled; the apparent wins in braking and accelerating disappear.
+- Diagnosis (tuning and old set, `girc_lateral_eval.gd -- diagnose`): signs and frames agree (steady turn error 0.14 on 2.0 m/s^2). Present error in transients: COM-to-point transfer 0.8 to 1.1 m/s^2 and point-to-`v*yaw_rate` 0.6 to 0.9 on tuning, partly cancelling. At 0.5 s the forecast rolls the attitude but holds curvature: the two component errors are each large and mostly opposed. Suspension and unsprung contributions were not isolated.
+- Candidates (tuning): none positive in every group at all horizons. Relaxation (0.5 s, slow 3 s) +0.05 at 0.1 s only; not adopted.
+- New held-out set (`held_out_lateral`, 27 manoeuvres): criteria were skill > 0 and RMS <= 0.5 m/s^2 in every group. No horizon meets them for any forecast. Persistence worst-group RMS 0.59 to 1.17 m/s^2; pooled 0.42 to 0.71.
+- Frozen before that run: predictor sha256 `36ea9274...85e5`, scenarios `9e2a093c...a0b9`. The evaluation tool's reconstruction of the replaced Stage 2 baseline was wrong on the first run (it equalled persistence); it was fixed afterwards, reproducing the tuning table; predictor and scenarios unchanged.
+- Divergence (unchanged, diagnostic): median 0.28 to 0.38, p95 1.8 to 2.4, D > 1 (trust < 0.5) in 12 to 19 % of forecasts, up to 49 % in corner entry; scales x0.5 / x2 give 31 to 41 % / 4 to 8 %. Yaw rate and steering are most often the largest term. Acceleration and apparent gravity are not represented.
+- Other signals on the new set, positive in every group: position 0.1 to 0.5 s, speed 1 to 2 s, vertical load 0.1 to 1 s. Roll, roll rate, pitch, longitudinal load: none.
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

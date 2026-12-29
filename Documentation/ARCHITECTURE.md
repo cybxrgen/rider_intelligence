@@ -453,6 +453,34 @@ At 2 m/s^2 the largest torque kick before the solve (`|I^-1 tau| dt^2`) on the f
 - `output_kind()` still returns `ENDPOINT_FORCES` and `diagnostic()` still reports `applied_joint_torque` 0, although a torque pair is applied.
 - No visual inspection has been made.
 
+## Gravito-Inertial Rider Controller (GIRC), Stage 1: read-only state and load
+`Simulation/Rider/girc/`. Not connected to any scene, planner or actuator.
+
+`MotorcycleStateEstimator` (assemblies -> `RiderDynamicState`) -> `GravitoInertialLoadEstimator`.
+
+Update order: one `read()` per completed fixed step, then `update_rider_points()`, then `estimate()`. Accelerations are differences
+of the estimator's own samples (`body.previous_state` equals the current state inside a force provider). The state carries no
+player command; every field has frame, unit, sign, source (`RiderDynamicState.FIELDS`) and confidence, unavailable = NAN.
+
+### Stage 2: motion prediction (read-only)
+`MotorcycleMotionPredictor` EXTENDS `RiderTrajectoryPredictor`; path, timing and validity are the base class's. Inputs per step:
+`RiderMotionState`, `RiderDynamicState`, optionally an already updated encounter estimator (no sampling of its own). Output
+`RiderPrediction`: copies at 0.1 to 2 s with per-signal validity and heuristic confidence; load is split into attitude gravity,
+path inertial and a decaying measured residual (longitudinal and vertical). LATERAL load is not forecast: the present
+measurement is held, and the load vector carries confidence 0 (`LATERAL_LOAD_VALIDATED = false`). A divergence score (error of the 0.25 s forecast) lowers confidence.
+No player intent is used. Support figures (load estimator) are NAN unless the rider point set is complete (`support_valid`).
+
+### Interface map for later stages (inspected, not implemented)
+| Need | Existing path | Gap |
+|---|---|---|
+| Pose targets | `RiderPoseController.set_continuous_target(s)`, `RiderPoseManifold` | the manifold consumes the old plan and solves arms against a turned bar; needs a grip-following arm input |
+| Impedance | `RiderController.register_gain_schedule` / `apply_gain_schedule` (kp, kd per joint; torque limits untouched) | muscle co-contraction command not mapped |
+| Steering effort | arm joint torques -> hand grips -> steering body; measured by `rider_steering_torque` | no task-space wrench to arm torque mapping exists |
+| Legacy controls steering torque | `MotorcycleControls` lean PID, off by default | must stay off |
+| Environment | `RiderEnvironmentProvider`, horizon sampler, encounter estimator | event identity and sampling cost, see `PHASE_PLAN.md` |
+| Prediction | `RiderMotionReader` -> `RiderTrajectoryPredictor` (planar) | no roll/pitch/load forecast; Stage 2 should extend, not duplicate |
+| Selection flag | `RiderSpec.steering_pose` (old pose on/off) | no existing / shadow / controlled selector yet |
+
 ## Passive rider baseline (M3 Stage 3B0)
 Stage 3B0.1 proposal (not implemented): anatomical frames fixed in segment coordinates, limb roll taken from the elbow / knee axis. The grip is a translation-only mechanical attachment whose position correction is not force-capped.
 
