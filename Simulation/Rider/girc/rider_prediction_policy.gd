@@ -14,6 +14,26 @@ const RULES: Dictionary = {
 ## Speeds of the held-out manoeuvres (m/s); outside them no forecast is approved.
 const MIN_SPEED: float = 9.5
 const MAX_SPEED: float = 30.0
+## Entry-timing allowance (the accepted 40 ms envelope) around an event's predicted interval.
+const EVENT_MARGIN: float = 0.04
+
+
+## Why the vertical-load forecast may not be used, or "". Separate from standing readiness, which also needs three
+## agreeing observations: here ONE fresh, known observation on the predicted path is enough.
+static func vertical_hazard(prediction) -> String:
+	# Unknown or stale is not clear. With no source attached there is no statement either way, and the forecast keeps
+	# the tested flat-ground assumption.
+	if prediction.environment_attached and prediction.environment_status == "UNKNOWN":
+		return "environment UNKNOWN (incomplete, unsupported or stale): path not verified clear"
+	var latest: float = RULES.vertical_load[1] + EVENT_MARGIN
+	for event in prediction.events:
+		if not event.accepted:
+			continue
+		# Events come from sampling the wheel corridors along the predicted path, so they are on it by construction.
+		for interval in event.intervals:
+			if interval.x <= latest and interval.y >= -EVENT_MARGIN:
+				return "ground event on the path within the forecast window"
+	return ""
 
 
 ## Returns {approved: [record], rejected: {signal: reason}}. A record is an independent copy: signal, time, horizon,
@@ -35,9 +55,7 @@ static func approve(prediction, state) -> Dictionary:
 	for name in RULES:
 		var why: String = reason
 		if why.is_empty() and name == "vertical_load":
-			for event in prediction.events:
-				if event.usable:
-					why = "ground event ahead: wheel impact is not forecast"
+			why = vertical_hazard(prediction)
 		if not why.is_empty():
 			rejected[name] = why
 			continue

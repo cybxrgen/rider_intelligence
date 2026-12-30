@@ -7,6 +7,7 @@ extends RefCounted
 
 const TaskSet = preload("res://Simulation/Rider/girc/rider_task_set.gd")
 const Policy = preload("res://Simulation/Rider/girc/rider_prediction_policy.gd")
+const Predictor = preload("res://Simulation/Rider/girc/motorcycle_motion_predictor.gd")
 
 const G: float = 9.81
 ## Balance: the rider takes LEAN_SHARE of the turn's equilibrium lean by shifting h*share*a_lat/g towards the inside.
@@ -74,6 +75,10 @@ func plan(state, load, prediction = null):
 	var mismatch: float = NAN
 	var trend: float = 0.0
 	var lateral_trend: float = 0.0
+	var trend_contribution: float = 0.0
+	var effective_lateral: float = NAN
+	var roll_rate: float = NAN
+	var pitch_rate: float = NAN
 	if fresh:
 		var q: Quaternion = state.orientation
 		g_world = q * load.apparent_gravity
@@ -92,6 +97,13 @@ func plan(state, load, prediction = null):
 			lateral_trend = (lateral_left - _lateral) / dt
 	_decel = decel
 	_lateral = lateral_left
+	if fresh:
+		trend_contribution = clampf(lateral_trend * TREND_LEAD, -1.0, 1.0)
+		effective_lateral = lateral_left + trend_contribution
+		if state.is_valid("angular_velocity"):
+			var rates: Vector2 = Predictor.attitude_rates(state.orientation, state.angular_velocity)
+			roll_rate = rates.x
+			pitch_rate = rates.y
 
 	var braking: float = NAN
 	var driving: float = NAN
@@ -163,7 +175,7 @@ func plan(state, load, prediction = null):
 	# Objectives. The two arms' share of braking falls back on trunk and legs when a hand is off.
 	var total: float = maxf(braking, 0.6 * driving) if fresh else NAN
 	var target: Dictionary = {
-		"com_x": lateral_target(lateral_left + clampf(lateral_trend * TREND_LEAD, -1.0, 1.0)) if fresh else NAN,
+		"com_x": lateral_target(effective_lateral) if fresh else NAN,
 		"com_z": MAX_REARWARD * (braking - 0.5 * driving) if fresh else NAN,
 		"brace": total,
 		"trunk": clampf(total * (1.3 - 0.3 * arms), 0.0, 1.0) if fresh else NAN,
@@ -201,8 +213,16 @@ func plan(state, load, prediction = null):
 		"pelvis_objective": {"lateral_shift": value.com_x, "rearward_shift": value.com_z},
 		"measurements": {"apparent_gravity_world": g_world, "lateral_accel_left": lateral_left, "roll": state.roll,
 			"pitch": state.pitch, "turn_rate": turn_rate, "angular_accel": state.angular_accel, "decel": decel,
-			"roll_minus_load_angle": mismatch},
+			"roll_minus_load_angle": mismatch, "roll_rate": roll_rate, "pitch_rate": pitch_rate,
+			"steering_angle": state.steering_angle, "steering_rate": state.steering_rate, "forward_speed": state.forward_speed,
+			"long_accel_forward": -decel},
 		"unscaled_x": -COM_HEIGHT * LEAN_SHARE * lateral_left / G if fresh else NAN, "target_x": target.com_x,
+		"contributions": {"frame": "chassis axes, offset from the seated neutral; NOT world space and NOT the measured COM",
+			"lateral_accel_left": lateral_left, "lateral_trend": lateral_trend if fresh else NAN,
+			"trend_contribution": trend_contribution if fresh else NAN, "effective_lateral": effective_lateral,
+			"target_from_measured_x": lateral_target(lateral_left) if fresh else NAN, "target_x": target.com_x,
+			"final_x": value.com_x, "z_from_braking": MAX_REARWARD * braking if fresh else NAN,
+			"z_from_driving": -0.5 * MAX_REARWARD * driving if fresh else NAN, "target_z": target.com_z, "final_z": value.com_z},
 		"constraints": {"max_lateral": MAX_LATERAL, "max_rearward": MAX_REARWARD, "max_rate": COM_RATE},
 	}
 	var brace: float = value.brace

@@ -483,6 +483,8 @@ Not present: allocation, impedance, pose manifold, steering effort, controlled m
 provider applying no force) runs the observer once per step; `girc_recorder.gd` keeps at most 60 s at 20 Hz; `girc_view.gd`
 renders snapshots only. The observer now owns the encounter estimator (10 Hz, along the path of the same sample). Scene:
 `Scenes/girc_debug.tscn` (`-- --no-girc` removes the pipeline). Readiness needs environment status CLEAR or ENCOUNTERS.
+Vertical-load forecast validity is separate (`RiderPredictionPolicy.vertical_hazard`): one accepted observation in the window,
+or an attached UNKNOWN/stale environment, refuses it; readiness still needs three observations.
 
 ### Interface map for later stages (inspected, not implemented)
 | Need | Existing path | Gap |

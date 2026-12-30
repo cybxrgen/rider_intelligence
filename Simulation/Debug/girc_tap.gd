@@ -23,7 +23,7 @@ func apply_forces(_dt: float, _config) -> void:
 		return
 	observer.observe(bike, rider)
 	record_us = 0
-	if recorder.recording and bike.world.step_count % recorder.SAMPLE_STRIDE == 0:
+	if recorder.recording and bike.world.step_count % recorder.stride == 0:
 		var started: int = Time.get_ticks_usec()
 		recorder.add(observer.snapshot(), context())
 		record_us = Time.get_ticks_usec() - started

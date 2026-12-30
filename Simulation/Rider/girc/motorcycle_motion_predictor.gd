@@ -66,6 +66,7 @@ func predict_motion(motion, dyn, encounters = null, provider = null) -> RiderPre
 			var started: int = Time.get_ticks_usec()
 			encounters.update(provider, path, now, now)
 			environment_cost_us = Time.get_ticks_usec() - started
+		out.environment_attached = true
 		out.environment_age = now - encounters.observation_time
 		out.clear_time = encounters.clear_time
 		out.environment_status = ["UNKNOWN", "CLEAR", "ENCOUNTERS"][[encounters.Horizon.UNKNOWN, encounters.Horizon.CLEAR,
@@ -154,6 +155,10 @@ func predict_motion(motion, dyn, encounters = null, provider = null) -> RiderPre
 			item.source_ids = e.source_ids.duplicate()
 			item.reasons = e.reasons.duplicate()
 			item.usable = item.accepted and e.observations >= 3
+			for wheel in [e.front, e.rear]:
+				if wheel.present and not wheel.held and wheel.entry_time >= 0.0:
+					item.intervals.append(Vector2(wheel.entry_time - now,
+						wheel.exit_time - now if wheel.exit_time >= 0.0 else INF))
 			item.confidence = e.confidence * trust if item.usable else 0.0
 			out.events.append(item)
 

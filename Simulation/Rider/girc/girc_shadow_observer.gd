@@ -15,6 +15,8 @@ const Reader = preload("res://Simulation/Rider/rider_motion_reader.gd")
 const ENVIRONMENT_STRIDE: int = 12
 ## Changed only by tests (to make an observation go stale).
 var environment_stride: int = ENVIRONMENT_STRIDE
+## Which step of each stride observes (0 .. stride - 1). Changed only by timing diagnostics.
+var environment_phase: int = 0
 
 var estimator: Estimator = Estimator.new()
 var load: Load = Load.new()
@@ -53,7 +55,7 @@ func observe(bike, rider):
 	load.estimate(state)
 	var t1: int = Time.get_ticks_usec()
 	var provider = null
-	if environment != null and bike.world.step_count % environment_stride == 0:
+	if environment != null and bike.world.step_count % environment_stride == environment_phase:
 		provider = environment
 		_update_footprints(bike)
 	prediction = predictor.predict_motion(reader.read(bike, now - _time), state, encounters if environment != null else null, provider)
@@ -74,6 +76,11 @@ func _update_footprints(bike) -> void:
 		pair[1].half_width = pair[3] * 0.5
 		if pair[0] != null and pair[0].has_method("max_penetration") and pair[0].is_touching():
 			pair[1].deflection = pair[0].max_penetration()
+
+
+## The vertical-load hazard verdict of the prediction-use policy for the last update ("" = none).
+func predictor_policy_hazard() -> String:
+	return Policy.vertical_hazard(prediction) if prediction != null else "no prediction"
 
 
 ## A structured, independent copy of the last update, for display and recording. {} before the first.

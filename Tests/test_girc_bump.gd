@@ -33,6 +33,72 @@ func test_a2_entry_timing_inside_the_accepted_envelope() -> void:
 	for speed in _timing:
 		check(_timing[speed][1] >= 8 and _timing[speed][0] <= 0.040,
 			"timing envelope at %d m/s: worst %.4f s over %d observations" % [speed, _timing[speed][0], _timing[speed][1]])
+	# The worst sampling phase found by Tools/girc_bump_timing.gd.
+	var rig = Rig.new(5.0)
+	rig.observer.environment_phase = 9
+	var records := _run(rig, 3.4)
+	var load_time: float = rig.first_load.get("front", NAN)
+	var worst := 0.0
+	for r in records:
+		for ev in r.e.events:
+			if ev.known and load_time - r.t > 0.0 and load_time - r.t <= 1.0:
+				worst = maxf(worst, absf(r.t + ev.time_to_contact - load_time))
+	check(worst <= 0.040, "timing envelope at 5 m/s, sampling phase 9: worst %.4f s" % worst)
+	rig.free_nodes()
+
+
+## The first accepted observation refuses the vertical-load forecast; readiness still waits for the third.
+func test_g_first_observation_blocks_forecast_third_allows_readiness() -> void:
+	var rig = Rig.new(12.0, 0.9)
+	var observations: Dictionary = {}
+	while rig.world.simulation_time < 0.8 and observations.size() < 3:
+		var tasks = rig.step()
+		var p = rig.observer.prediction
+		if p.events.is_empty() or p.events[0].age > 1.0e-9:
+			continue
+		var n: int = p.events[0].observations
+		var hazard: String = rig.observer.predictor_policy_hazard()
+		observations[n] = [p.events[0].accepted, hazard, tasks.event_readiness.standing_readiness]
+	for n in [1, 2, 3]:
+		check(observations.has(n), "observation %d seen" % n)
+		if observations.has(n):
+			var o: Array = observations[n]
+			check(o[0] and o[1] == "ground event on the path within the forecast window", "observation %d blocks: %s" % [n, o[1]])
+			check(o[2] > 0.0 if n >= 3 else o[2] == 0.0, "readiness only at three (%d: %f)" % [n, o[2]])
+	rig.free_nodes()
+
+
+func test_h_off_path_and_far_events_do_not_block_unknown_does() -> void:
+	var aside = Rig.new(8.0, 2.5)
+	for o in aside.layer.objects:
+		o.x += 4.0
+		aside.layer.rebuild_object(o)
+	var far = Rig.new(8.0, 2.5)
+	for o in far.layer.objects:
+		o.z -= 4.0  # about 3 s ahead: inside the path, outside the 1 s forecast window
+		far.layer.rebuild_object(o)
+	for pair in [["beside the path", aside], ["beyond the window", far]]:
+		for i in 60:
+			pair[1].step()
+		check(pair[1].observer.predictor_policy_hazard() == "", "%s does not block (%s)" % [pair[0], pair[1].observer.predictor_policy_hazard()])
+		pair[1].free_nodes()
+	var unknown = Rig.new(8.0)
+	unknown.observer.attach_environment(UnknownProvider.new())
+	for i in 30:
+		unknown.step()
+	check("UNKNOWN" in unknown.observer.predictor_policy_hazard(), "unsupported environment is not clear")
+	unknown.observer.attach_environment(unknown.adapter)
+	for i in 30:
+		unknown.step()
+	unknown.observer.environment_stride = 1000000
+	for i in 40:
+		unknown.step()
+	check("UNKNOWN" in unknown.observer.predictor_policy_hazard(), "stale environment is not clear")
+	unknown.observer.attach_environment(null)
+	for i in 3:
+		unknown.step()
+	check(unknown.observer.predictor_policy_hazard() == "", "no source attached: previous rule unchanged")
+	unknown.free_nodes()
 
 
 func test_a_approach_identity_and_readiness() -> void:
@@ -56,7 +122,8 @@ func test_a_approach_identity_and_readiness() -> void:
 					near += 1
 				if ev.readiness > 0.0:
 					gated = gated and ev.observations >= 3 and ev.usable
-				if ev.usable:
+				# Within the longest vertical horizon the forecast is refused from the first accepted observation on.
+				if ev.accepted and lead > 0.0 and lead <= 0.9:
 					rejects_vertical = rejects_vertical and r.rejected.has("vertical_load")
 			if r.e.standing_readiness == r.e.standing_readiness:
 				peak = maxf(peak, r.e.standing_readiness)
@@ -64,7 +131,7 @@ func test_a_approach_identity_and_readiness() -> void:
 		check(ids.size() == 1, "one identity at %d m/s (%d)" % [speed, ids.size()])
 		_timing[speed] = [worst, near]
 		check(gated and peak > 0.2, "readiness only from a usable event, and it appears (%f)" % peak)
-		check(rejects_vertical, "vertical-load forecast refused while the event is usable")
+		check(rejects_vertical, "vertical-load forecast refused while the event is within its window")
 		rig.free_nodes()
 
 

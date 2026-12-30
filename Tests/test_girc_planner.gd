@@ -213,3 +213,36 @@ func test_i_lean_and_braking_suppress_readiness() -> void:
 	check(leaned.event_readiness.standing_readiness == 0.0 and upright.posture.stand > 0.5, "lean gate")
 	var braked = _settle(0.0, 8.0, 0.0, Callable(), p)
 	check(braked.posture.stand < 1e-6 and braked.event_readiness.standing_readiness > 0.5, "braking removes the stand objective")
+
+
+func test_j_hazard_gate_and_balance_contributions() -> void:
+	var p := Prediction.new()
+	var e := Prediction.Event.new()
+	e.accepted = true
+	e.observations = 1
+	e.intervals = [Vector2(0.6, 0.65)]
+	p.events.append(e)
+	check(Policy.vertical_hazard(p) != "", "one observation in the window blocks")
+	e.intervals = [Vector2(1.3, 1.35)]
+	check(Policy.vertical_hazard(p) == "", "beyond the window")
+	e.intervals = [Vector2(-0.5, -0.4)]
+	check(Policy.vertical_hazard(p) == "", "already cleared")
+	e.intervals = [Vector2(-0.1, INF)]
+	check(Policy.vertical_hazard(p) != "", "still on it")
+	e.accepted = false
+	check(Policy.vertical_hazard(p) == "", "not accepted (no source attached)")
+	p.environment_attached = true
+	check("UNKNOWN" in Policy.vertical_hazard(p), "attached and unknown")
+
+	# A ramp of lateral acceleration: the 50 ms trend lead is visible and adds up.
+	var planner := Planner.new()
+	var out
+	for i in 120:
+		var s := _state(i * DT, 3.0 * i * DT)
+		out = planner.plan(s[0], s[1])
+	var c: Dictionary = out.balance.contributions
+	check_near(c.lateral_trend, 3.0, 0.02, "trend")
+	check_near(c.trend_contribution, 0.15, 0.002, "lead")
+	check_near(c.effective_lateral, c.lateral_accel_left + c.trend_contribution, 1e-6, "adds up")
+	check_near(c.target_x, Planner.lateral_target(c.effective_lateral), 1e-6, "target from effective input")
+	check_near(c.target_x - c.target_from_measured_x, -0.0975 * c.trend_contribution / 9.81, 1e-6, "lead's share")

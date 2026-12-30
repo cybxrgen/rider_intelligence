@@ -24,7 +24,7 @@ class ComPlot:
 		draw_line(centre - Vector2(0.14 * scale, 0), centre + Vector2(0.14 * scale, 0), Color(0.35, 0.35, 0.35))
 		draw_line(centre - Vector2(0, 0.1 * scale), centre + Vector2(0, 0.1 * scale), Color(0.35, 0.35, 0.35))
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(6, 14), "SHADOW objective: COM shift, top view (forward up). The rider is NOT moved.",
+		draw_string(font, Vector2(6, 14), "SHADOW target, CHASSIS frame (leans with bike), from seated neutral. Rider NOT moved.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.7, 0.3))
 		draw_string(font, centre + Vector2(0.125 * scale, 4), "R", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 		draw_string(font, centre - Vector2(0.135 * scale, -4), "L", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
@@ -68,6 +68,7 @@ func _init() -> void:
 	_button(bar, "Live / Freeze [F10]", toggle_freeze)
 	_button(bar, "Capture", capture)
 	_record_button = _button(bar, "Record", toggle_record)
+	_button(bar, "Record 120 Hz", toggle_record.bind(1))
 	_button(bar, "Export", export_session)
 	_status.add_theme_font_size_override("font_size", 12)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -145,7 +146,8 @@ func capture() -> void:
 		captured.append(shown.duplicate(true))
 
 
-func toggle_record() -> void:
+## `stride` = fixed steps per sample: 6 (20 Hz, 60 s) or 1 (every step, 10 s) for oscillation diagnosis.
+func toggle_record(stride: int = 6) -> void:
 	var tap = source.call()
 	if tap == null:
 		return
@@ -154,8 +156,9 @@ func toggle_record() -> void:
 	else:
 		_review = -1
 		frozen = false
+		tap.recorder.stride = stride
 		tap.recorder.start({"engine": Engine.get_version_info().string, "physics_dt": tap.bike.world.config.fixed_timestep,
-			"sample_stride": tap.recorder.SAMPLE_STRIDE, "started_at_s": tap.bike.world.simulation_time,
+			"sample_stride": stride, "started_at_s": tap.bike.world.simulation_time,
 			"parameters": tap.observer.planner.parameters()})
 	_record_button.text = "Stop" if tap.recorder.recording else "Record"
 
@@ -223,8 +226,18 @@ static func tasks_text(s: Dictionary) -> String:
 	out += "[b]BALANCE[/b] %s confidence %.2f\n" % [_tag(b.valid, com.x, SHOWN_ACTIVE_M), b.confidence]
 	out += "  COM shift x %s m (+right), z %s m (+rear)\n  velocity x %s, z %s m/s\n" % [_n(com.x), _n(com.z),
 		_n(b.desired_com_velocity.x), _n(b.desired_com_velocity.z)]
-	out += "  because: lateral accel %s m/s² (+left) → unscaled %s, target %s m\n  roll %s rad, roll − load angle %s rad\n\n" % [
-		_n(m.lateral_accel_left), _n(b.unscaled_x), _n(b.target_x), _n(m.roll), _n(m.roll_minus_load_angle)]
+	var k: Dictionary = b.contributions
+	out += "  the dot is a CHASSIS-frame offset from the seated neutral (leans with the bike): not world space, not the measured COM\n"
+	out += "  [b]sideways[/b] (balance only)\n   measured lateral %s m/s² (+left), trend %s m/s³\n   + trend lead %s → effective %s m/s²\n" % [
+		_n(k.lateral_accel_left), _n(k.lateral_trend, "%+.1f"), _n(k.trend_contribution), _n(k.effective_lateral)]
+	out += "   target from measured alone %s, with lead %s, shown (rate-limited) %s m\n" % [_n(k.target_from_measured_x, "%+.4f"),
+		_n(k.target_x, "%+.4f"), _n(k.final_x, "%+.4f")]
+	out += "  [b]fore/aft[/b] (measured deceleration, never the brake input)\n   braking %s + driving %s → %s, shown %s m\n" % [
+		_n(k.z_from_braking, "%+.4f"), _n(k.z_from_driving, "%+.4f"), _n(k.target_z, "%+.4f"), _n(k.final_z, "%+.4f")]
+	out += "  posture and bracing add nothing else to the dot\n"
+	out += "  roll %s rad, rate %s | turn rate %s rad/s | steer %s rad, rate %s\n  speed %s m/s | forward accel %s m/s² | roll − load angle %s rad\n\n" % [
+		_n(m.roll), _n(m.roll_rate), _n(m.turn_rate), _n(m.steering_angle), _n(m.steering_rate), _n(m.forward_speed, "%.1f"),
+		_n(m.long_accel_forward), _n(m.roll_minus_load_angle)]
 	out += "[b]POSTURE[/b]\n"
 	for key in ["neutral", "tuck", "crouch", "stand", "brace", "transition"]:
 		out += "  %s %-10s %s\n" % [_tag(p.valid, p[key]), key, _n(p[key], "%.2f")]

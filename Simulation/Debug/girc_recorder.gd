@@ -5,6 +5,8 @@ const SAMPLE_STRIDE: int = 6  # 20 Hz at 120 Hz physics
 const CAPACITY: int = 1200  # 60 s; the oldest samples are dropped
 
 var recording: bool = false
+## Fixed steps per sample; 1 records every physics step (CAPACITY then spans 10 s).
+var stride: int = SAMPLE_STRIDE
 var samples: Array = []
 var meta: Dictionary = {}
 
@@ -50,6 +52,8 @@ static func row(sample: Dictionary) -> Dictionary:
 	var s: Dictionary = sample.snapshot
 	var com: Vector3 = s.balance.desired_com_displacement
 	var c: Dictionary = sample.driver_input_context
+	var k: Dictionary = s.balance.contributions
+	var m: Dictionary = s.balance.measurements
 	return {"time_s": s.time, "state_valid": s.state_valid, "speed_mps": s.measured.forward_speed.value,
 		"roll_rad": s.measured.roll.value, "lat_accel_left_mps2": s.balance.measurements.lateral_accel_left,
 		"decel_mps2": s.balance.measurements.decel, "com_x_m": com.x, "com_z_m": com.z, "brace": s.bracing.total_demand,
@@ -58,7 +62,11 @@ static func row(sample: Dictionary) -> Dictionary:
 		"environment": s.environment.status, "standing_readiness": s.event_readiness.standing_readiness,
 		"event_identity": s.event_readiness.event_identity, "time_to_event_s": s.event_readiness.time_to_event,
 		"support_valid": s.load.support_valid, "input_throttle": c.get("throttle", ""), "input_brake": c.get("brake", ""),
-		"input_steering": c.get("steering_command", "")}
+		"input_steering": c.get("steering_command", ""), "lat_trend_mps3": k.lateral_trend,
+		"trend_contribution_mps2": k.trend_contribution, "effective_lateral_mps2": k.effective_lateral,
+		"target_from_measured_x_m": k.target_from_measured_x, "target_x_m": k.target_x, "roll_rate_rps": m.roll_rate,
+		"turn_rate_rps": m.turn_rate, "steering_rad": m.steering_angle, "steering_rate_rps": m.steering_rate,
+		"long_accel_forward_mps2": m.long_accel_forward, "longitudinal_load_mps2": s.load.longitudinal}
 
 
 ## Writes <base>.json (everything) and <base>.csv (main signals). Returns the two paths, or [] on failure.

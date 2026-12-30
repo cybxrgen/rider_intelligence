@@ -28,6 +28,8 @@ class Event:
 	var estimator_confidence: float
 	var source_ids: Array = []
 	var reasons: PackedStringArray = PackedStringArray()
+	## One Vector2(entry, exit) per wheel still to clear the obstacle, seconds from `time`; exit is INF when unknown.
+	var intervals: Array = []
 
 var time: float = NAN
 ## One confidence covers a whole vector. apparent_gravity has 0 because its lateral axis has no validated forecast.
@@ -42,6 +44,8 @@ var events: Array = []
 ## Environment horizon at `time`: "CLEAR" (evaluated, nothing found up to clear_time), "ENCOUNTERS", or "UNKNOWN"
 ## (not evaluated, incomplete, unsupported or stale). An empty event list alone never means clear.
 var environment_status: String = "UNKNOWN"
+## True when an environment source feeds this forecast; false means no statement about the path at all.
+var environment_attached: bool = false
 var environment_age: float = NAN
 var clear_time: float = 0.0
 
@@ -60,6 +64,7 @@ func _init() -> void:
 func clear() -> void:
 	events.clear()
 	environment_status = "UNKNOWN"
+	environment_attached = false
 	environment_age = NAN
 	clear_time = 0.0
 	for k in HORIZONS.size():
