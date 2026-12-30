@@ -214,6 +214,15 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - Cost (headless, median / p99 us): state+load 210/310, prediction 389/581, planning 142/217, environment 395/822, recording 226/337, viewer refresh 1381/1581 (shared container; runs vary).
 - Viewer checked graphically with scripted input only. No person has validated the closeout.
 
+
+### GIRC pose source (experimental)
+- `GIRC_LIVE` has **no steering authority and does not balance**: the prototype fell at 7.0 s straight at 8 m/s and 2.5 s at 3 m/s, drifted to 0.27 rad in 8 s at 30 m/s, and ignores turn commands. Not usable as a ride mode.
+- The 8 Hz straight-line bar oscillation of the legacy pose (RMS 0.0265 rad at 8 m/s) is absent in live (0.00006 rad, pre-fall window).
+- Low-speed counterbalancing is not implemented; lateral posture is neutral below 10 m/s.
+- Lateral COM reaches about half of the 6 cm request and depends on history (first side 3.2 cm, then 1.9 cm from the other side); seat friction is a hypothesis, unverified.
+- Under braking the live rider shows no net rearward COM shift compared with coasting.
+- Acceleration run: elbows saturate on 34 steps (legacy 10); releasing a grip: 55 saturated steps on the held motorcycle. Cause not investigated.
+- Longitudinal and bracing amplitudes and all gates are design values.
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

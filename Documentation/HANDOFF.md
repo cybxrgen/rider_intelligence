@@ -1,20 +1,26 @@
 # Handoff
 
 ## 1. Assignment
-Stage 3 closeout: bump timing, COM target meaning and behaviour, jitter attribution, vertical-load hazard gate. Shadow only.
+GIRC active rider integration: GIRC-driven pose generator with `LEGACY` / `GIRC_SHADOW` / `GIRC_LIVE`, legacy kept, no physics changes.
 
-## 2. Status
-Branch `girc-stage3-closeout` from `fe62891` (PR #17). One local commit, not pushed. PR #17 not modified.
+## 2. Status (at delivery)
+Branch `girc-active-rider` from `main` `fded6f4` (PR #18 is merged there). One local commit, not pushed. No PR touched.
 
-## 3. Test report
-`Tests/run_tests.gd`, run file by file (Godot 4.7 headless). Base `fe62891`: 848 passed, 36 failed. After: 851 passed, 36 failed,
-identical failure list. The GIRC failure is `test_girc_bump.gd::test_a2` (now also checks the worst sampling phase).
-Viewer: `Tools/girc_viewer_demo.gd` under Xvfb, scripted keys. Manual validation: NOT performed; checklist in `TESTING.md`.
+## 3. Active in `GIRC_LIVE`
+Longitudinal posture, bracing (trunk, knees, elbows), tuck, crouch, lateral posture above 10 m/s, support release, steering-command torso cue, head level.
+Diagnostic only: standing readiness, support role weights, predictions, desired COM velocity.
+Not provided: steering, balance, low-speed counterbalance, gain modulation, lift-shift-sit.
 
-## 4. What remains before Stage 3 can close
-- Bump timing at 5 m/s: fix the early-prediction bias or accept a documented limit (user decision).
-- The user's manual ride.
-- Acceptance of: no low-speed counterbalance, target moves toward a fall, 8 Hz jitter until the old pose system is replaced.
+## 4. Verification
+- VERIFIED: every `Tests/test_*.gd` run file by file (Godot 4.7, headless): 861 passed, 36 failed; the `[FAIL]` names equal those of `fded6f4`.
+  `test_tire_patch_sampler.gd` does not parse (pre-existing); `test_rider_trajectory.gd` prints a script error in `rider_encounter_view.gd` on base and branch.
+  The viewer text changed after the full run; `test_girc_viewer.gd` and `test_girc_pose.gd` were re-run afterwards.
+- VERIFIED: scripted isolated, legacy-vs-live and handover runs (results in `PROJECT_STATE.md`).
+- VERIFIED: one software-rendered screenshot of the scene (text overlays only; posture and skeleton not judged visually).
+- UNVERIFIED: manual ride (checklist in `TESTING.md`), rider behaviour over a real bump in live, hardware rendering.
 
-## 5. Next action
-User review. No Stage 3B-c or Stage 4 without new authorization.
+## 5. Unresolved
+No steering in live; lateral history dependence; no net rearward shift under braking; elbow saturation; cornering posture only seen during turn entry.
+
+## 6. Next action
+User review and decision: authorize a steering-effort task (arm torque towards a wanted bar effort, separate from posture) before further live riding.
