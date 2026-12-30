@@ -2,7 +2,8 @@ extends "res://Scenes/motorcycle_test.gd"
 ## Interactive GIRC shadow-planner viewer. The motorcycle scene (same bike, rider, keys and F2 editor) with one bump ahead,
 ## the read-only GIRC tap and its panel. F9 panel, F10 freeze display. Starts paused. Run with `-- --no-girc` to leave GIRC
 ## out entirely. EXPERIMENTAL rider pose source: F7 cycles LEGACY (default) -> GIRC_SHADOW -> GIRC_LIVE, or start with
-## `-- --girc-mode=shadow|live`. Only GIRC_LIVE changes how the rider behaves; it cannot steer or balance the motorcycle.
+## `-- --girc-mode=shadow|live`. Only GIRC_LIVE changes how the rider behaves. It steers and balances only with steering effort LIVE:
+## F8 cycles the steering-effort mode DISABLED (default) -> SHADOW -> LIVE (LIVE acts only with pose GIRC_LIVE).
 ## F6 starts / stops recording pose targets and actuator response (CSV in user://girc_sessions).
 
 const GircTap = preload("res://Simulation/Debug/girc_tap.gd")
@@ -85,6 +86,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pose_mode = (pose_mode + 1) % PoseSource.MODE_NAMES.size()
 			pose_source.set_mode(pose_mode)
 			return
+		if event.keycode == KEY_F8:
+			pose_source.set_steering_mode((pose_source.steering_mode + 1) % PoseSource.STEERING_NAMES.size())
+			return
 		if event.keycode == KEY_F6:
 			if pose_source.recording:
 				DirAccess.make_dir_recursive_absolute("user://girc_sessions")
@@ -106,6 +110,20 @@ func _process(delta: float) -> void:
 	var g = pose_source.generator
 	var lines := PackedStringArray()
 	lines.append("RIDER POSE: %s%s" % [PoseSource.MODE_NAMES[pose_source.mode], "  REC %d" % pose_source.rows.size() if pose_source.recording else ""])
+	var live_steering: bool = pose_source.steering_mode == PoseSource.SteeringMode.LIVE
+	lines.append("STEERING EFFORT: %s%s" % [PoseSource.STEERING_NAMES[pose_source.steering_mode],
+		"  (not applied: needs pose GIRC_LIVE)" if live_steering and pose_source.mode != PoseSource.Mode.GIRC_LIVE else ""])
+	if pose_source.steering_mode != PoseSource.SteeringMode.DISABLED:
+		var effort = pose_source.effort
+		var measured: float = 0.0
+		for side in ["right", "left"]:
+			var grip = rider.grips[side]
+			if grip.gripped:
+				measured += PoseSource.Estimator.grip_torque_on_bar(grip, pose_source._dt,
+					assembly.steering_joint.world_anchor_a(), assembly.steering_joint.world_axis_a())
+		lines.append("%s | effort wanted %+.1f measured %+.1f N m | arm offset %+.3f rad%s | lean target %+.3f" % [
+			effort.status, effort.effort, measured, pose_source.mapper.offset,
+			" LIMITED" if pose_source.mapper.limited else "", effort.lean_target])
 	if pose_source.mode != PoseSource.Mode.LEGACY:
 		var com: Vector3 = g.planned_com_shift
 		lines.append("GIRC %s | planned COM x %+.3f z %+.3f m | lateral authority %.2f | standing readiness %.2f (not executed)" % [

@@ -10,6 +10,13 @@ const Observer = preload("res://Simulation/Rider/girc/girc_shadow_observer.gd")
 const LegacyObserver = preload("res://Simulation/Rider/rider_state_observer.gd")
 const LegacyPlanner = preload("res://Simulation/Rider/rider_task_planner.gd")
 const Scheduler = preload("res://Simulation/Rider/rider_actuator_scheduler.gd")
+const Effort = preload("res://Simulation/Rider/girc/rider_steering_effort_controller.gd")
+const Mapper = preload("res://Simulation/Rider/girc/rider_arm_effort_mapper.gd")
+const Estimator = preload("res://Simulation/Rider/girc/motorcycle_state_estimator.gd")
+
+## Steering effort is applied only in SteeringMode.LIVE with Mode.GIRC_LIVE; otherwise it is computed and recorded.
+enum SteeringMode { DISABLED, SHADOW, LIVE }
+const STEERING_NAMES: Array = ["DISABLED", "SHADOW", "LIVE"]
 
 enum Mode { LEGACY, GIRC_SHADOW, GIRC_LIVE }
 const MODE_NAMES: Array = ["LEGACY", "GIRC_SHADOW", "GIRC_LIVE"]
@@ -20,6 +27,12 @@ var observer: Observer = Observer.new()
 var generator: Generator = Generator.new()
 ## When false the generator receives no driver intent.
 var use_intent: bool = true
+var steering_mode: int = SteeringMode.DISABLED
+var effort: Effort = Effort.new()
+var mapper: Mapper = Mapper.new()
+## Test fixture: the GIRC generator gets no tasks, so the baseline posture stays neutral.
+var neutral_posture: bool = false
+var _dt: float = 1.0 / 120.0
 ## Test hook for the isolated rider: Callable() -> [RiderDynamicState, RiderTaskSet] used instead of the observer.
 var scripted: Callable = Callable()
 ## Test hook: true makes the snapshot unavailable.
@@ -47,6 +60,8 @@ func set_mode(new_mode: int) -> void:
 		return
 	var controller = _rider.controller
 	generator.reset()
+	mapper.reset()
+	effort.reset(effort.lean_target)
 	if mode == Mode.GIRC_LIVE:
 		# The legacy filters did not run while live: start them afresh, keep its tuning and captured neutral.
 		legacy.observer = LegacyObserver.new()
@@ -58,10 +73,42 @@ func set_mode(new_mode: int) -> void:
 			controller.apply_gain_schedule(joint_name, 1.0, 1.0)
 
 
+func set_steering_mode(new_mode: int) -> void:
+	if new_mode == steering_mode or new_mode < SteeringMode.DISABLED or new_mode > SteeringMode.LIVE:
+		return
+	# Start the desired response from the measured lean; the mapper keeps its offset so withdrawal is rate limited.
+	var up: Vector3 = _rider.motorcycle.chassis.orientation.inverse() * Vector3.UP
+	effort.reset(atan2(up.x, up.y))
+	if _rider.motorcycle.controls != null:
+		var spec = _rider.motorcycle.controls.spec
+		effort.max_lean = spec.max_lean_angle
+		if spec.lean_rate_limit > 0.0:
+			effort.lean_rate = spec.lean_rate_limit
+	var bike = _rider.motorcycle
+	effort.wheelbase = bike.front_wheel.position.distance_to(bike.rear_wheel.position)
+	# Entering LIVE ramps from zero: a shadow offset must not be applied in one step.
+	if new_mode == SteeringMode.LIVE:
+		mapper.reset()
+	steering_mode = new_mode
+
+
+func _compute_steering(controller, state, dt: float) -> void:
+	var bike = controller.motorcycle
+	var intent: float = bike.controls.steering if bike.controls != null else 0.0
+	var tau: float = 0.0
+	if steering_mode != SteeringMode.DISABLED:
+		tau = effort.compute(state, controller.world.simulation_time, intent, dt)
+	var saturated: bool = false
+	for joint_name in Generator.ARM_JOINTS:
+		saturated = saturated or controller.actuators[joint_name].saturated
+	mapper.compute(tau, _rider.grips["right"].gripped, _rider.grips["left"].gripped, saturated, dt)
+
+
 func update(controller, dt: float) -> void:
+	_dt = dt
 	if mode != Mode.GIRC_LIVE:
 		legacy.update(controller, dt)
-	if mode == Mode.LEGACY:
+	if mode == Mode.LEGACY and steering_mode == SteeringMode.DISABLED:
 		if recording:
 			_record(controller)
 		return
@@ -79,7 +126,9 @@ func update(controller, dt: float) -> void:
 	var intent: Dictionary = {}
 	if use_intent and bike.controls != null:
 		intent = {"steering": bike.controls.steering}
-	generator.compute(state, tasks, world.simulation_time, intent, dt)
+	generator.compute(state, null if neutral_posture else tasks, world.simulation_time, intent, dt)
+	if steering_mode != SteeringMode.DISABLED or mapper.offset != 0.0:
+		_compute_steering(controller, state, dt)
 	if mode == Mode.GIRC_LIVE:
 		_publish(controller.pose)
 	if recording:
@@ -87,8 +136,13 @@ func update(controller, dt: float) -> void:
 
 
 func _publish(pose) -> void:
-	for joint_name in generator.target.joints:
-		pose.set_continuous_target(joint_name, generator.target.joints[joint_name], null, true)
+	# The one composition point: posture baseline, then the steering adjustment of the arm joints.
+	var joints: Dictionary = generator.target.joints
+	if mapper.offset != 0.0 and steering_mode != SteeringMode.SHADOW:
+		joints = joints.duplicate()
+		joints.merge(generator.arm_solution(mapper.offset), true)
+	for joint_name in joints:
+		pose.set_continuous_target(joint_name, joints[joint_name], null, true)
 	# Keeps the existing target-pose skeleton view (O key) correct.
 	legacy.target_pelvis = generator.target.pelvis
 	legacy.has_target_pelvis = true
@@ -123,6 +177,21 @@ func _record(controller) -> void:
 		"world_com_x": world_com.x, "world_com_y": world_com.y, "world_com_z": world_com.z,
 		"status": generator.status, "lateral_authority": generator.lateral_authority,
 		"planned_com_x": generator.planned_com_shift.x, "planned_com_z": generator.planned_com_shift.z}
+	var pivot: Vector3 = bike.steering_joint.world_anchor_a()
+	var axis: Vector3 = bike.steering_joint.world_axis_a()
+	row["steering_mode"] = STEERING_NAMES[steering_mode]
+	row["steering_status"] = effort.status
+	row["steering_intent"] = bike.controls.steering if bike.controls != null else 0.0
+	row["steering_rate"] = bike.steering_joint.angle_rate()
+	row["lean_target"] = effort.lean_target
+	row["bar_objective"] = effort.bar_objective
+	row["desired_effort"] = effort.effort
+	row["arm_offset"] = mapper.offset
+	row["arm_limited"] = mapper.limited
+	for side in ["right", "left"]:
+		var grip = _rider.grips[side]
+		row["grip_force_" + side] = grip.last_force if grip.gripped else 0.0
+		row["grip_moment_" + side] = Estimator.grip_torque_on_bar(grip, _dt, pivot, axis) if grip.gripped else 0.0
 	if observer.state != null and observer.tasks != null:
 		var desired: Vector3 = observer.tasks.balance.get("desired_com_displacement", Vector3(NAN, NAN, NAN))
 		row["desired_com_x"] = desired.x

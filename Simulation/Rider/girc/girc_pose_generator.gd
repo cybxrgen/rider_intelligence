@@ -51,6 +51,8 @@ const ACCEL: Array = [1.5, 1.5, 20.0, 20.0, 5.0, 8.0, 10.0]
 ## A released / regained limb blends between neutral and IK over this long (s).
 const LIMB_BLEND_TIME: float = 0.5
 
+const ARM_JOINTS: Array = ["shoulder_r", "elbow_r", "wrist_r", "shoulder_l", "elbow_l", "wrist_l"]
+var _last_pose: Array = []
 var goal: PackedFloat64Array = PackedFloat64Array()
 var value: PackedFloat64Array = PackedFloat64Array()
 var rate: PackedFloat64Array = PackedFloat64Array()
@@ -161,7 +163,26 @@ func compute(state, tasks, now: float, intent: Dictionary, dt: float) -> void:
 			angle = TAU - angle
 		if angle > HEAD_MAX:
 			head_level = Quaternion.IDENTITY.slerp(head_level, HEAD_MAX / angle)
+	_last_pose = [pelvis_dx, pelvis_dz, roll, pitch, value, head_level]
 	planned_com_shift = _pose(pelvis_dx, pelvis_dz, roll, pitch, value, head_level) - _neutral_com
+
+
+## Geometry query for the steering-effort arm mapping: the arm joint targets of the LAST composed posture with the
+## grips rotated by `bar_offset` (rad, + left) about the steering axis from where they are. Changes nothing here.
+func arm_solution(bar_offset: float) -> Dictionary:
+	if _last_pose.is_empty():
+		return {}
+	var keep = target
+	var steering: float = _steering
+	target = keep.get_script().new()
+	_steering = steering + bar_offset
+	_pose(_last_pose[0], _last_pose[1], _last_pose[2], _last_pose[3], _last_pose[4], _last_pose[5])
+	var out: Dictionary = {}
+	for name in ARM_JOINTS:
+		out[name] = target.joints[name]
+	target = keep
+	_steering = steering
+	return out
 
 
 func _set_goals(state, tasks, now: float, intent: Dictionary) -> void:

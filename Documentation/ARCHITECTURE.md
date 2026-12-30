@@ -693,3 +693,18 @@ each wheel; RECOVER returns to zero over `recover`. The keys are joined by a mon
 A negative `lead` delays the schedule: full elevation arrives 0.08 s **after** the front wheel. The candidates are a gentle early lift and forward shift, not a deep absorption stroke.
 A closed-loop task (Stage 3B-c, not implemented) would still need the gate and fallbacks: act only on a KNOWN, fresh, three-times-agreeing encounter within 1.0 s of lead; blend out on UNKNOWN
 or a withdrawn path before UNWEIGHT; commit from about 0.1 s before contact.
+
+## GIRC steering effort
+
+Intent -> desired lean -> steering-axis effort (N m) -> arm-IK bar offset -> one composition in `RiderPoseSource._publish` ->
+`RiderPoseController` -> actuators -> grips -> steering. Nothing writes motorcycle state or applies steering torque.
+DISABLED is the default; SHADOW computes only; LIVE acts only with pose `GIRC_LIVE`.
+
+**Transfer (held motorcycle, `Tests/girc_steering/gate_a.gd`).** The arms are solved for grips rotated by an offset about the steering axis.
+The measured moment includes grip force moments AND the wrist-lock couple. Both hands: about 395 N m/rad, linear and mirrored to +-0.25 rad
+(+-96 N m), no saturation. One hand: about 172 N m/rad on a bias of roughly 12 N m. The mapper uses `offset = effort / gain`, |offset| <= 0.15.
+
+**Controller.** `delta_d = atan(L g tan(phi_d)/v^2) - k(v)(Kp(phi_d - phi) - Kd phi_rate) + trim`, `tau = Kb(delta_d - delta) - Db delta_rate`,
+`k = (14/v)^2` clamped to 0.4..2, trim bounded to 0.02 rad (without it, about -0.07 rad steady lean at 25 m/s). Roll, delta, tau: + left.
+To lean left the bar first goes right. Authority fades in from 2.5 to 3.5 m/s; output is zero on stale or invalid state or lost wheel contact.
+Inputs are simulator truth. Limits and open points: `HANDOFF.md`.

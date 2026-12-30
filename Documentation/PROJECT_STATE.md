@@ -71,6 +71,8 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**GIRC steering effort (experimental, off by default):** Godot 4.7 headless, one file per process: 867 passed, 36 failed (names equal to `b2946fb`); `test_tire_patch_sampler.gd` does not load. Physical arm steering rides upright in scripted runs from 5 to 35 m/s; not ridden manually; limits in `HANDOFF.md`.
+
 **Rider intelligence Stage 3B-b.1:** Godot 4.7.2 headless (Linux), one test file per process: 804 passed, 35 failed; `test_tire_patch_sampler.gd` does not parse.
 
 **Rider intelligence Stage 3B-b:** Godot 4.7.2 headless, one test file per process: 801 passed, 35 failed (the same 35 as at Stage 3B-a, including `test_i`); `test_tire_patch_sampler.gd` does not parse.

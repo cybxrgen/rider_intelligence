@@ -264,3 +264,9 @@ Stage 3B0.1 experiments (not tests): `Tools/rider_reference_frame_audit.gd -- <o
 Experiments (not a test): `godot --headless --path . --script res://Tools/rider_passive_baseline.gd -- <out_dir> [settle disturb release motion long cost]`. `sensitivity` and `sensitivity_hz` vary solver iterations / timestep for diagnosis only. Run groups separately where wall time is limited.
 
 - `test_rider_steering_pose.gd` (4 tests): at 15 m/s, both sides, counter-steer onset, lean within 0.08 rad of 0.35, return within 0.07 rad, grips held, no motor or steering torque; zero drive leaves arm targets on the bar; released hands; fixed-posture option. Actuator-layer fixtures that command joints themselves set `steering_pose = false`; `test_d9` of the patch integration suite drives the hinge motor itself.
+
+## GIRC steering effort
+
+`Tests/test_girc_steering.gd`: transfer, controller, mapper, mode bit-identity, live countersteer. Tools (not tests), run with
+`--script res://Tests/girc_steering/<file>`: `gate_a.gd`, `com_diag.gd`, `ride.gd -- speeds=10,15 script=straight,left pose=neutral|girc`.
+GDScript lambdas capture locals by value: pass a changing command to a fixture through a Dictionary.
