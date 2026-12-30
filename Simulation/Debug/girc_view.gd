@@ -16,6 +16,8 @@ const CYAN := "#6fd0ff"
 class ComPlot:
 	extends Control
 	var target: Vector3 = Vector3(NAN, NAN, NAN)
+	## True while the rider pose source is in GIRC_LIVE.
+	var live: bool = false
 
 	func _draw() -> void:
 		var centre := Vector2(size.x * 0.5, size.y * 0.5)
@@ -24,7 +26,7 @@ class ComPlot:
 		draw_line(centre - Vector2(0.14 * scale, 0), centre + Vector2(0.14 * scale, 0), Color(0.35, 0.35, 0.35))
 		draw_line(centre - Vector2(0, 0.1 * scale), centre + Vector2(0, 0.1 * scale), Color(0.35, 0.35, 0.35))
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(6, 14), "SHADOW target, CHASSIS frame (leans with bike), from seated neutral. Rider NOT moved.",
+		draw_string(font, Vector2(6, 14), ("LIVE" if live else "SHADOW") + " target, CHASSIS frame (leans with bike), from seated neutral. " + ("Pose may apply only part of it." if live else "Rider NOT moved."),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.7, 0.3))
 		draw_string(font, centre + Vector2(0.125 * scale, 4), "R", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 		draw_string(font, centre - Vector2(0.135 * scale, -4), "L", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
@@ -37,6 +39,7 @@ class ComPlot:
 ## Set by the owner: returns the live tap (or null). The view only asks it for snapshots and recorder access.
 var source: Callable = func(): return null
 var frozen: bool = false
+var live: bool = false
 var shown: Dictionary = {}
 var captured: Array = []
 var refresh_us: int = 0
@@ -208,21 +211,23 @@ static func _tag(block_valid: bool, value: float, eps: float = SHOWN_ACTIVE) -> 
 
 
 func render(s: Dictionary, context: Dictionary) -> void:
-	_texts.Tasks.text = tasks_text(s)
+	_texts.Tasks.text = tasks_text(s, live)
 	_texts.Measurements.text = measurements_text(s, context)
 	_texts.Prediction.text = prediction_text(s)
 	_texts.Events.text = events_text(s)
 	_plot.target = s.balance.desired_com_displacement
+	_plot.live = live
 	_plot.queue_redraw()
 
 
-static func tasks_text(s: Dictionary) -> String:
+static func tasks_text(s: Dictionary, live: bool = false) -> String:
 	var b: Dictionary = s.balance
 	var p: Dictionary = s.posture
 	var br: Dictionary = s.bracing
 	var com: Vector3 = b.desired_com_displacement
 	var m: Dictionary = b.measurements
-	var out := "[b]SHADOW ONLY: nothing here moves the rider or motorcycle[/b]\n\n"
+	var out := "[b]%s[/b]\n\n" % ("GIRC_LIVE: these objectives drive the rider pose (gated; standing is never executed)" if live
+		else "SHADOW ONLY: nothing here moves the rider or motorcycle")
 	out += "[b]BALANCE[/b] %s confidence %.2f\n" % [_tag(b.valid, com.x, SHOWN_ACTIVE_M), b.confidence]
 	out += "  COM shift x %s m (+right), z %s m (+rear)\n  velocity x %s, z %s m/s\n" % [_n(com.x), _n(com.z),
 		_n(b.desired_com_velocity.x), _n(b.desired_com_velocity.z)]

@@ -119,6 +119,13 @@ Suite exit code: 0 all passed, 1 failures, 3 no tests found. The report lists pa
 ### Powertrain (M2.6) — `test_drivetrain.gd`
 Published figures (peak torque at 11,500 rpm within 112.4-113.3 N m, peak power 147.1 kW = 200 PS at 13,500 rpm), spec validation, throttle map / idle / limiter / stall, free revving, locked clutch (engine = G x wheel), exact capacity while slipping, pulled lever / neutral / shift transmit nothing, overrun limit, one-step angular-momentum conservation incl. the crank, rollback, builder registration, a clutch-dump launch (rear wheel spins, front wheel lifts, wheel torque <= capacity x ratio), a real wheelie at mu = 1.3 (at the prototype's mu = 0.8 the dump only lifts the front wheel briefly), and a stable climb through six gears. `test_motorcycle_controls.gd` was rewritten for the new throttle semantics (the throttle no longer applies an axle torque; most scenarios select first gear; the braking scenario pulls the clutch like a rider). Known pre-existing issue: `test_tire_patch_sampler.gd` calls `TirePatchSampler.sample_compressed_packed()`, which does not exist in the delivered ZIP, so the runner aborts at that file; it is untouched here.
 
+## GIRC pose source
+- `Tests/test_girc_pose.gd`: generator on synthetic snapshots and the three modes on the real rig.
+- `Tools/girc_pose_validation.gd -- --part=isolated [--left-first]` (held motorcycle, scripted snapshots); `-- --part=bike [--out=<dir>]` (legacy vs live); `-- --part=bike --handover`.
+- Manual checklist (`Scenes/girc_debug.tscn`; **not performed yet**): (1) F7 to SHADOW: no visible change from LEGACY; (2) O: targets overlap the rider at neutral;
+  (3) F7 to LIVE at 20 m/s: no jump at the switch; (4) brake and accelerate: torso responds, braking at rest does nothing; (5) H: released limbs relax smoothly;
+  (6) enter a turn in LEGACY, switch to LIVE: rider moves to the inside (the motorcycle will fall without steering); (7) switch back to LEGACY; (8) F6, ride, F6, open the CSV; (9) R keeps the mode.
+
 ## Verification levels (never conflate)
 1. **Import / parse** — `--import` exits 0 with no error lines: scripts load.
 2. **Headless runtime** — automated suite and scene smoke runs: logic and no-crash behaviour only. Says nothing about how anything looks.

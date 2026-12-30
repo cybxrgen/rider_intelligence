@@ -1,12 +1,15 @@
 extends "res://Scenes/motorcycle_test.gd"
 ## Interactive GIRC shadow-planner viewer. The motorcycle scene (same bike, rider, keys and F2 editor) with one bump ahead,
-## the read-only GIRC tap and its panel. F9 panel, F10 freeze display. Starts paused. Run with `-- --no-girc` to leave the
-## shadow pipeline out entirely. Nothing here changes how the motorcycle or rider behave.
+## the read-only GIRC tap and its panel. F9 panel, F10 freeze display. Starts paused. Run with `-- --no-girc` to leave GIRC
+## out entirely. EXPERIMENTAL rider pose source: F7 cycles LEGACY (default) -> GIRC_SHADOW -> GIRC_LIVE, or start with
+## `-- --girc-mode=shadow|live`. Only GIRC_LIVE changes how the rider behaves; it cannot steer or balance the motorcycle.
+## F6 starts / stops recording pose targets and actuator response (CSV in user://girc_sessions).
 
 const GircTap = preload("res://Simulation/Debug/girc_tap.gd")
 const GircView = preload("res://Simulation/Debug/girc_view.gd")
 const EnvironmentAdapter = preload("res://Simulation/Scene/scene_layer_environment_adapter.gd")
 const Shape = preload("res://Simulation/Scene/scene_shape.gd")
+const PoseSource = preload("res://Simulation/Rider/girc/rider_pose_source.gd")
 
 const BUMP_Z: float = -25.0
 const BUMP_HEIGHT: float = 0.05
@@ -15,10 +18,17 @@ const BUMP_HALF: float = 0.25
 var girc_enabled: bool = true
 var girc_tap = null
 var girc_view: GircView = null
+## Null without GIRC or without a rider. The chosen mode survives a scenario reset.
+var pose_source = null
+var pose_mode: int = 0
+var _pose_label: Label = Label.new()
 
 
 func _ready() -> void:
 	girc_enabled = not OS.get_cmdline_user_args().has("--no-girc")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--girc-mode="):
+			pose_mode = maxi(PoseSource.MODE_NAMES.find("GIRC_" + arg.substr(12).to_upper()), 0)
 	super._ready()
 	_load_bump()
 	paused = true
@@ -29,15 +39,26 @@ func _ready() -> void:
 	girc_view = GircView.new()
 	girc_view.source = func(): return girc_tap
 	add_child(girc_view)
-	_hint.text = "[F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)"
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(_pose_label)
+	_pose_label.position = Vector2(12, 70)
+	_pose_label.add_theme_font_size_override("font_size", 13)
+	_hint.text = "[F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[F7] pose mode  [F6] record pose  [O] target skeleton  [R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)"
 
 
 func _build_scenario() -> void:
 	super._build_scenario()
 	girc_tap = null
+	pose_source = null
 	if not girc_enabled or assembly == null:
 		return
 	girc_tap = GircTap.new(assembly, rider)
+	pose_source = PoseSource.install(rider) if rider != null else null
+	if pose_source != null:
+		pose_source.set_mode(pose_mode)
+		# One observer, so the pose source and the panel see the same snapshot.
+		girc_tap.observer = pose_source.observer
 	girc_tap.observer.attach_environment(EnvironmentAdapter.new(assembly, scene_layer))
 	world.add_force_provider(girc_tap)  # applies no force
 
@@ -51,3 +72,50 @@ func _load_bump() -> void:
 		o.size = Vector3(2.0, BUMP_HEIGHT, BUMP_HALF)
 		o.euler_deg = Vector3(0.0, wedge[1], 0.0)
 		scene_layer.rebuild_object(o)
+
+
+## The legacy tuning panel works on the legacy pose object, not on the mode source.
+func _steering_pose():
+	return rider.steering_pose if pose_source != null else super._steering_pose()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if pose_source != null and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F7:
+			pose_mode = (pose_mode + 1) % PoseSource.MODE_NAMES.size()
+			pose_source.set_mode(pose_mode)
+			return
+		if event.keycode == KEY_F6:
+			if pose_source.recording:
+				DirAccess.make_dir_recursive_absolute("user://girc_sessions")
+				pose_source.export_csv("user://girc_sessions/pose_%d.csv" % int(Time.get_unix_time_from_system()))
+			else:
+				pose_source.rows.clear()
+			pose_source.recording = not pose_source.recording
+			return
+	super._unhandled_input(event)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_pose_label.visible = pose_source != null
+	if girc_view != null:
+		girc_view.live = pose_source != null and pose_source.mode == PoseSource.Mode.GIRC_LIVE
+	if pose_source == null:
+		return
+	var g = pose_source.generator
+	var lines := PackedStringArray()
+	lines.append("RIDER POSE: %s%s" % [PoseSource.MODE_NAMES[pose_source.mode], "  REC %d" % pose_source.rows.size() if pose_source.recording else ""])
+	if pose_source.mode != PoseSource.Mode.LEGACY:
+		var com: Vector3 = g.planned_com_shift
+		lines.append("GIRC %s | planned COM x %+.3f z %+.3f m | lateral authority %.2f | standing readiness %.2f (not executed)" % [
+			g.status, com.x, com.z, g.lateral_authority, g.standing_readiness])
+		lines.append("joint: GIRC target / actual (rad; ball joints: angle from neutral)")
+		for joint_name in rider.controller.actuators:
+			var actuator = rider.controller.actuators[joint_name]
+			var goal = g.target.joints.get(joint_name)
+			actuator.measure()
+			var actual = actuator.actual_angle if actuator.is_hinge() else actuator.actual_orientation
+			lines.append("%-12s %.3f / %.3f" % [joint_name, goal if actuator.is_hinge() else Quaternion.IDENTITY.angle_to(goal),
+				actual if actuator.is_hinge() else Quaternion.IDENTITY.angle_to(actual)])
+	_pose_label.text = "\n".join(lines)

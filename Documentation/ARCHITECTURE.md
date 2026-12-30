@@ -497,6 +497,42 @@ or an attached UNKNOWN/stale environment, refuses it; readiness still needs thre
 | Prediction | `RiderMotionReader` -> `RiderTrajectoryPredictor` (planar) | no roll/pitch/load forecast; Stage 2 should extend, not duplicate |
 | Selection flag | `RiderSpec.steering_pose` (old pose on/off) | no existing / shadow / controlled selector yet |
 
+## GIRC pose source (experimental, opt-in)
+`girc/rider_pose_source.gd` is the single `RiderController.target_generator` with three modes. Only `Scenes/girc_debug.tscn`, tests
+and tools install it; `RiderBuilder` still installs the legacy `RiderSteeringPose`.
+
+| Mode | Publisher | Physics |
+|---|---|---|
+| `LEGACY` (default) | legacy pose | identical to not installing the source |
+| `GIRC_SHADOW` | legacy pose; GIRC computes only | identical to legacy |
+| `GIRC_LIVE` | GIRC only | built joint gains; no steering law |
+
+### Legacy dependency map and replacement
+| Legacy responsibility | Legacy owner | In `GIRC_LIVE` |
+|---|---|---|
+| All 14 joint targets (lumbar, neck, shoulders, elbows, wrists, hips, knees, ankles; joint-relative, chassis-frame IK) | manifold via `set_continuous_target` | `girc_pose_generator.gd`, same route |
+| Neutral anatomy | manifold `capture()` at build | own capture of the same built pose |
+| Arm IK to the bars | manifold, goal bar angle offset by `drive_gain` / `hand_damping` | same IK at the MEASURED bar angle, no offset |
+| Counter-steering and lean balance | `rider_task_planner.gd` | **none** |
+| Lumbar / hip / knee gain schedule, lift-shift-sit, gaze | scheduler, planner | none; built gains; head level with the horizon |
+| Player commands | throttle, brake, steering | steering only, as a bounded torso yaw cue |
+| Debug target pelvis | `rider.steering_pose.target_pelvis` | written by the source for the `O` skeleton view |
+
+Rider-to-motorcycle loads pass only through the seat/pelvis contacts, the foot grips and peg contacts, and the hand grips on the
+steering body. Other writers of the pose controller (`experimental/rider_bump_reference.gd`, tools) replace the generator and are
+not combined with the source.
+
+### Data flow and mapping
+`GircShadowObserver.observe()` (state, load, prediction, tasks of one sample) -> `compute(state, tasks, now, intent, dt)` -> `set_continuous_target`.
+The generator extends the legacy manifold only for its IK and reads no simulation object after `setup()`.
+
+- Six posture parameters plus the intent cue pass a critically damped limiter with bounded rate and acceleration. IK is not filtered, so arms do not lag the bar.
+- A released or unknown hand or foot blends its limb to neutral over 0.5 s.
+- Lateral: only with both pegs held, both wheels down, planner confidence, |roll| below 0.6-0.8 rad and speed 10-12 m/s upwards; limit 6 cm. Otherwise neutral. No sign reversal.
+- COM gains are calibrated from segment masses at `setup()`. The torso COM of the tucked pose is about 5 cm above the lumbar, so torso roll/pitch give about 0.03 m/rad; the pelvis supplies the rest.
+- Fallback: missing, stale (> 0.05 s), mixed-sample or invalid snapshots ramp the parameters to neutral.
+- Standing readiness is exposed, never executed. Predictions are not consumed by the mapping.
+
 ## Passive rider baseline (M3 Stage 3B0)
 Stage 3B0.1 proposal (not implemented): anatomical frames fixed in segment coordinates, limb roll taken from the elbow / knee axis. The grip is a translation-only mechanical attachment whose position correction is not force-capped.
 
