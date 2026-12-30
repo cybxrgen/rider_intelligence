@@ -50,6 +50,10 @@ const FIELDS: Dictionary = {
 	"peg_load_left": ["-", "N", "force magnitude", "left foot grip or peg contact, last step"],
 	"grip_load_right": ["-", "N", "force magnitude", "right hand grip, last step"],
 	"grip_load_left": ["-", "N", "force magnitude", "left hand grip, last step"],
+	"grip_held_right": ["-", "bool", "not released", "right hand grip"],
+	"grip_held_left": ["-", "bool", "not released", "left hand grip"],
+	"peg_held_right": ["-", "bool", "not released", "right foot grip"],
+	"peg_held_left": ["-", "bool", "not released", "left foot grip"],
 }
 
 ## Simulation time of the sample (s); NAN before the first one.
@@ -100,6 +104,10 @@ var peg_load_right: float
 var peg_load_left: float
 var grip_load_right: float
 var grip_load_left: float
+var grip_held_right: bool
+var grip_held_left: bool
+var peg_held_right: bool
+var peg_held_left: bool
 
 
 func _init() -> void:

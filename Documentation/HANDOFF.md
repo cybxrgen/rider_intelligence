@@ -1,16 +1,20 @@
 # Handoff
 
 ## 1. Assignment
-GIRC Stage 2.1: diagnose and, only if justified, correct the lateral apparent-gravity forecast. Read-only. Stop after delivery.
+Stage 3 closeout: bump timing, COM target meaning and behaviour, jitter attribution, vertical-load hazard gate. Shadow only.
 
 ## 2. Status
-Branch `girc-stage2.1-lateral` from `109f8e6` (Stage 2, PR #14). One local commit, not pushed.
-Outcome: no correction passed; persistence retained; lateral load unavailable for planner use. Details: `PROJECT_STATE.md`.
+Branch `girc-stage3-closeout` from `fe62891` (PR #17). One local commit, not pushed. PR #17 not modified.
 
-## 3. For a later attempt
-`held_out_lateral` has now been seen: any new candidate needs another held-out set. The unexplained part is how lateral load
-changes in the future; it may depend on future steering and command changes that the present state does not contain
-(hypothesis, not tested). A planner should use the measured lateral load, not a forecast.
+## 3. Test report
+`Tests/run_tests.gd`, run file by file (Godot 4.7 headless). Base `fe62891`: 848 passed, 36 failed. After: 851 passed, 36 failed,
+identical failure list. The GIRC failure is `test_girc_bump.gd::test_a2` (now also checks the worst sampling phase).
+Viewer: `Tools/girc_viewer_demo.gd` under Xvfb, scripted keys. Manual validation: NOT performed; checklist in `TESTING.md`.
 
-## 4. Next action
-User review. No Stage 3 without a new assignment.
+## 4. What remains before Stage 3 can close
+- Bump timing at 5 m/s: fix the early-prediction bias or accept a documented limit (user decision).
+- The user's manual ride.
+- Acceptance of: no low-speed counterbalance, target moves toward a fall, 8 Hz jitter until the old pose system is replaced.
+
+## 5. Next action
+User review. No Stage 3B-c or Stage 4 without new authorization.

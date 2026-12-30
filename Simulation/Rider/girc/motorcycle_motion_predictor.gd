@@ -46,15 +46,31 @@ func reset() -> void:
 	forecast.clear()
 
 
-## `motion` is a RiderMotionState and `dyn` a RiderDynamicState of the SAME step. `encounters` (optional) is an
-## already updated RiderEnvironmentEncounterEstimator; this class samples nothing itself.
-func predict_motion(motion, dyn, encounters = null) -> RiderPrediction:
+## Cost of the last encounter update made here (microseconds); 0 if none was made.
+var environment_cost_us: int = 0
+
+
+## `motion` is a RiderMotionState and `dyn` a RiderDynamicState of the SAME step. `encounters` (optional) is a
+## RiderEnvironmentEncounterEstimator. With a `provider`, it is updated here once, along the path made from this sample;
+## without one it must already be up to date. This class samples nothing itself.
+func predict_motion(motion, dyn, encounters = null, provider = null) -> RiderPrediction:
 	var out: RiderPrediction = forecast
 	var path = predict(motion)
 	out.clear()
 	out.validity = path.validity
 	var now: float = dyn.time
 	out.time = now
+	environment_cost_us = 0
+	if encounters != null and is_finite(now):
+		if provider != null:
+			var started: int = Time.get_ticks_usec()
+			encounters.update(provider, path, now, now)
+			environment_cost_us = Time.get_ticks_usec() - started
+		out.environment_attached = true
+		out.environment_age = now - encounters.observation_time
+		out.clear_time = encounters.clear_time
+		out.environment_status = ["UNKNOWN", "CLEAR", "ENCOUNTERS"][[encounters.Horizon.UNKNOWN, encounters.Horizon.CLEAR,
+			encounters.Horizon.ENCOUNTERS].find(encounters.status_at(now))]
 	if not is_finite(now) or (is_finite(_last_time) and (now < _last_time or now - _last_time > 0.05)):
 		_pending.clear()
 		_divergence = 0.0
@@ -120,6 +136,7 @@ func predict_motion(motion, dyn, encounters = null) -> RiderPrediction:
 		out.put("inertial_part", k, model[1], 0.0)
 		out.put("residual_part", k, rest, 0.0)
 		out.put("apparent_gravity", k, model[0] + model[1] + rest, 0.0)
+		out.put("vertical_load", k, -(model[0].y + model[1].y + rest.y), score)
 
 	if encounters != null:
 		for e in encounters.events:
@@ -131,7 +148,17 @@ func predict_motion(motion, dyn, encounters = null) -> RiderPrediction:
 			item.height = e.height
 			item.length = e.length
 			item.observations = e.observations
-			item.usable = encounters.accepted(e, now) and e.observations >= 3
+			item.accepted = encounters.accepted(e, now)
+			item.known = e.reasons.is_empty()
+			item.age = e.age(now)
+			item.estimator_confidence = e.confidence
+			item.source_ids = e.source_ids.duplicate()
+			item.reasons = e.reasons.duplicate()
+			item.usable = item.accepted and e.observations >= 3
+			for wheel in [e.front, e.rear]:
+				if wheel.present and not wheel.held and wheel.entry_time >= 0.0:
+					item.intervals.append(Vector2(wheel.entry_time - now,
+						wheel.exit_time - now if wheel.exit_time >= 0.0 else INF))
 			item.confidence = e.confidence * trust if item.usable else 0.0
 			out.events.append(item)
 

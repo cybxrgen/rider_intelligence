@@ -183,6 +183,37 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - Divergence (unchanged, diagnostic): median 0.28 to 0.38, p95 1.8 to 2.4, D > 1 (trust < 0.5) in 12 to 19 % of forecasts, up to 49 % in corner entry; scales x0.5 / x2 give 31 to 41 % / 4 to 8 %. Yaw rate and steering are most often the largest term. Acceleration and apparent gravity are not represented.
 - Other signals on the new set, positive in every group: position 0.1 to 0.5 s, speed 1 to 2 s, vertical load 0.1 to 1 s. Roll, roll rate, pitch, longitudinal load: none.
 
+### GIRC Stage 3 (shadow rider task planner)
+- Shadow only: no objective reaches the rider or motorcycle. Gains are unvalidated design values.
+- VERIFIED: full suite 837 passed, 35 failed (same 35 as base `e2a545a`); `test_tire_patch_sampler.gd` still does not parse; three scenes ran 240 frames without script errors. Observer leaves bodies bit-identical and replays identically.
+- VERIFIED (`Tools/girc_shadow_replay.gd`, `Tests/girc_planner/`), thresholds written first: brake at rest max demand 0.07; strong braking mean 0.58, gradual 0.07; released after braking; straight COM 0.0001 m; per-step rate limits held.
+- Superseded in the follow-up: the 2 cm steady-turn floor was unsupported (see below).
+- Observed: the replay start itself decelerates the bike (up to 6.7 m/s^2 at 0.3 s with 2 % brake, 1.9 with none), and the planner braces to it. The brace demand and COM shift run at their rate limits on steps.
+- Observed cost: about 1.0 ms mean per update (predict 0.42, state 0.25, plan 0.21, load 0.07; shared container), about 12 % of a 120 Hz step.
+- Flat ground; the simulated rider is the old controller.
+
+### GIRC Stage 3 follow-up (validation and viewer; still shadow only)
+- VERIFIED: full suite 848 passed, 36 failed: the 35 failures of base `a7a9474` plus one new, `test_girc_bump.gd::test_a2` (below). `test_tire_patch_sampler.gd` still does not parse. Five scenes ran 240 frames without script errors.
+- Balance: rider COM is 0.975 m above ground and level with the pelvis (0.978 m) in the tucked build pose, so `COM_HEIGHT` 0.65 m is not a rider height; only the product `h*s` = 0.0975 m per unit a/g acts. It is a behavioural choice, unchanged. Mapping: 1.6 cm at 1.6 m/s^2, 3.0 at 3, 6.0 at 6; 2 cm needs 2.0 m/s^2; the 12 cm cap needs 12.1 m/s^2. Static estimate: 6 cm saves about 1.3 deg of lean at 31 deg (`balance_characterization.csv`).
+- Real bump (SceneLayer adapter + encounter estimator at 10 Hz, 5 / 8 / 12 m/s, 0.05 m, 0.5 m): one identity each; readiness only after 3 agreeing observations; peak 0.47 to 0.60.
+- Observed: agreement counts can reset when the lead is above 1 s (readiness drops out briefly); a partly covered bump reads UNKNOWN.
+- Fixed: an unknown environment no longer reads as readiness 0; readiness and stand are unavailable (NAN). CLEAR is 0.
+- Cost (headless, one bump, median / p99 us): state+load 160/239, prediction 288/374, planning 104/175, environment update 338/636 (10 Hz), recording 178/229 (20 Hz), viewer refresh without drawing 1107/1199 (10 Hz). Multi-object sampling cost is unchanged and not addressed.
+- Viewer checked graphically under Xvfb (software rendering) with scripted key input (`Tests/girc_viewer/`). No person has used it yet. Turns were about 3 to 4 m/s^2 (full key command); a 1.6 m/s^2 turn, slalom and missing-environment states were not shown graphically.
+
+### GIRC Stage 3 closeout (shadow only)
+- VERIFIED: full suite 851 passed, 36 failed, the same 36 as base `fe62891` (35 older + the bump-timing gate). `test_tire_patch_sampler.gd` still does not parse. Five scenes ran 240 frames without script errors.
+- OPEN, bump timing (`bump_timing_phases.csv`, 3 speeds x 12 sampling phases, lead <= 1.0 s, front wheel, one identity each): at 5 m/s 4 of 12 phases exceed 40 ms (worst 51.2 ms); 8 m/s worst 38.2; 12 m/s worst 28.5. Errors are almost all early. The measured time is the end of the step whose START pose compressed the tyre, up to 8.3 ms late; even with that credited 5 m/s reaches 42.9 ms. Cause of the early bias not isolated. Gate unchanged.
+- Vertical-load forecast is now refused on the first fresh, known event whose wheel interval falls within 0 to 1.04 s, and whenever an attached environment is UNKNOWN or stale (before: only for usable events, and UNKNOWN was approved). No source attached: unchanged flat-ground assumption. Standing readiness still needs 3 observations. A partly seen far obstacle makes the path UNKNOWN and also refuses it (conservative).
+- COM dot: the balance objective only. x from lateral acceleration plus 50 ms trend lead, z from measured deceleration; chassis-frame offset from seated neutral. Not world space, not the measured rider COM; posture and bracing add nothing.
+- Measured (`com_scenarios.csv`): accelerating 2.4 m/s^2 gives z -0.8 cm (forward); braking 2.5 gives +1.7 cm (rearward); brake input at rest brace 0.0005. Turns at 5 and 20 m/s: x toward the INSIDE at both (1.2 and 1.5 cm). The simulated (old) rider's measured COM sat 3.8 cm OUTSIDE at 5 m/s and 2.5 to 2.9 cm inside at 20 m/s.
+- NOT SUPPORTED: low-speed counterbalancing. The mapping has no speed or regime dependence.
+- LIMITATION: toppling at standstill, x moves toward the fall (+0.7 cm, falling right). The "balance" objective is a turn-posture target, not a stabilizer; nothing may actuate it as one.
+- Jitter (`jitter_attribution.csv`, straight ride, every step): at 8 m/s an 8 Hz oscillation in steering, roll, lateral acceleration and target; dot RMS 0.95 cm, peak 2.2 cm. The trend lead raises the unlimited target RMS from 1.09 to 1.56 cm and sits on its +-1 m/s^2 clamp 87 % of the time; the 0.5 m/s rate limit brings the shown value to 0.95. Grips released: no 8 Hz, 0.08 cm. At 11, 15, 25 m/s: at most 0.012 cm with hands on. Consistent with the known rider-steering oscillation; not proof that the pose logic alone causes it. The "steering pose off" control is INCONCLUSIVE (the bike did not stay upright). Not filtered.
+- `COM_HEIGHT` 0.65 and `LEAN_SHARE` 0.15 are unchanged provisional design values; 0.65 is not a measured COM height.
+- Cost (headless, median / p99 us): state+load 210/310, prediction 389/581, planning 142/217, environment 395/822, recording 226/337, viewer refresh 1381/1581 (shared container; runs vary).
+- Viewer checked graphically with scripted input only. No person has validated the closeout.
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

@@ -9,7 +9,10 @@ Completed milestones, stages and sub-increments are not recorded in this documen
 
 ## Current milestone: Gravito-Inertial Rider Controller (GIRC)
 - Stage 0 (audit) and Stage 1 (state and load estimation) delivered. Stage 1 accepted (PR #13).
-- Stage 2 (prediction and environment) delivered, awaiting user review. Stage 2.1 (lateral forecast) delivered, awaiting review. Stage 3 is not authorised.
+- Stage 2 (prediction and environment) delivered, awaiting user review. Stage 2.1 (lateral forecast) delivered; no lateral forecast passed.
+- Stage 3 (shadow task planner) delivered, awaiting review. Stage 4 is not authorised.
+- Stage 3 follow-up (balance characterization, real-bump readiness, live viewer) delivered, awaiting user review; one timing check fails at 5 m/s. Stage 3B-c stays gated.
+- Stage 3 closeout delivered, awaiting review: hazard gate and COM diagnostics done; bump timing gate OPEN at 5 m/s. Stage 4 and 3B-c not authorised.
 - Separate steering control from arm posture / IK. Evidence: `RIDER_CONVERGED_BASELINE_B2.md`.
 - **Stage 3B-b.2 STOPPED / SUPERSEDED:** baseline characterization is suspended because the current pose system has a steering/arm feedback oscillation and is to be replaced.
 - Re-characterize the unchanged-rider baseline only after the replacement exists, then re-state targets.

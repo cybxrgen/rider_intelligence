@@ -284,6 +284,12 @@ Reference points (GIRC forecasts): `RiderMotionState.velocity` is the chassis-fi
 (`velocity_at_point`), while `RiderDynamicState.linear_accel` is at the chassis COM. They differ by
 `alpha x r + omega x (omega x r)`; speed x yaw rate also omits the point's sideslip rate.
 
+GIRC objectives: desired COM displacement is in chassis axes (+x right, +z rearward), metres, from the seated neutral.
+`g_app,world = R_chassis g_app,chassis`. Lateral acceleration for balance is + left of the horizontal heading.
+
+The viewer's COM dot is this chassis-frame offset seen from above (screen up = forward). It rolls with the motorcycle, so
+"left" means toward the motorcycle's left, not a world position. Trend lead: `a_eff = a_lat + clamp(0.05 s * da_lat/dt, -1, 1)`.
+
 ## Time
 - Fixed timestep default 1/120 s, independent of render rate. Accumulator with frame-time clamp and step cap to avoid a spiral of death.
 - Rendering interpolates between the previous and the published state: `alpha = accumulator / dt`.

@@ -470,6 +470,22 @@ path inertial and a decaying measured residual (longitudinal and vertical). LATE
 measurement is held, and the load vector carries confidence 0 (`LATERAL_LOAD_VALIDATED = false`). A divergence score (error of the 0.25 s forecast) lowers confidence.
 No player intent is used. Support figures (load estimator) are NAN unless the rider point set is complete (`support_valid`).
 
+### Stage 3: shadow task planner
+`GircShadowObserver` takes one snapshot per step: estimator -> load -> predictor -> `RiderTaskPlanner` -> `RiderTaskSet`.
+The planner receives snapshots, never an assembly, and publishes to nothing. `RiderPredictionPolicy` is its only route to
+forecasts (position 0.1-0.5 s, speed 1-2 s, `vertical_load` 0.1-1 s, inside the tested speed range with both wheels down);
+they are recorded in diagnostics and at present drive NO objective. Balance uses measured world-frame lateral acceleration;
+bracing uses the measured inertial longitudinal acceleration, so attitude gravity and pedal inputs cannot trigger it.
+Not present: allocation, impedance, pose manifold, steering effort, controlled mode.
+
+### Diagnostics and viewer (follow-up)
+`GircShadowObserver.snapshot()` is an independent, structured copy of one update. `Simulation/Debug/girc_tap.gd` (a force
+provider applying no force) runs the observer once per step; `girc_recorder.gd` keeps at most 60 s at 20 Hz; `girc_view.gd`
+renders snapshots only. The observer now owns the encounter estimator (10 Hz, along the path of the same sample). Scene:
+`Scenes/girc_debug.tscn` (`-- --no-girc` removes the pipeline). Readiness needs environment status CLEAR or ENCOUNTERS.
+Vertical-load forecast validity is separate (`RiderPredictionPolicy.vertical_hazard`): one accepted observation in the window,
+or an attached UNKNOWN/stale environment, refuses it; readiness still needs three observations.
+
 ### Interface map for later stages (inspected, not implemented)
 | Need | Existing path | Gap |
 |---|---|---|
