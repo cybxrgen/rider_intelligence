@@ -270,3 +270,8 @@ Experiments (not a test): `godot --headless --path . --script res://Tools/rider_
 `Tests/test_girc_steering.gd`: transfer, controller, mapper, mode bit-identity, live countersteer. Tools (not tests), run with
 `--script res://Tests/girc_steering/<file>`: `gate_a.gd`, `com_diag.gd`, `ride.gd -- speeds=10,15 script=straight,left pose=neutral|girc`.
 GDScript lambdas capture locals by value: pass a changing command to a fixture through a Dictionary.
+
+## Longitudinal posture
+
+`Tests/test_girc_longitudinal.gd`. Tools: `Tests/girc_longitudinal/run.gd -- <scenario> <Tf> <Tr> <ramp_f> <ramp_r> [csv]`
+(reactive against predictive), `brake_char.gd -- front,rear`, `drive_char.gd -- gear,throttle,speed`.

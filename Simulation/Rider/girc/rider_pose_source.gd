@@ -10,6 +10,10 @@ const Observer = preload("res://Simulation/Rider/girc/girc_shadow_observer.gd")
 const LegacyObserver = preload("res://Simulation/Rider/rider_state_observer.gd")
 const LegacyPlanner = preload("res://Simulation/Rider/rider_task_planner.gd")
 const Scheduler = preload("res://Simulation/Rider/rider_actuator_scheduler.gd")
+const Planner = preload("res://Simulation/Rider/girc/rider_task_planner.gd")
+const TaskSet = preload("res://Simulation/Rider/girc/rider_task_set.gd")
+const Intent = preload("res://Simulation/Rider/girc/rider_control_intent.gd")
+const Anticipator = preload("res://Simulation/Rider/girc/rider_longitudinal_anticipator.gd")
 const Effort = preload("res://Simulation/Rider/girc/rider_steering_effort_controller.gd")
 const Mapper = preload("res://Simulation/Rider/girc/rider_arm_effort_mapper.gd")
 const Estimator = preload("res://Simulation/Rider/girc/motorcycle_state_estimator.gd")
@@ -32,6 +36,15 @@ var effort: Effort = Effort.new()
 var mapper: Mapper = Mapper.new()
 ## Test fixture: the GIRC generator gets no tasks, so the baseline posture stays neutral.
 var neutral_posture: bool = false
+
+## Longitudinal validation. REACTIVE: measured loading only, lateral posture and steering cue off.
+## PREDICTIVE: the same plus anticipation from control intent. OFF leaves the planner's tasks untouched.
+enum Longitudinal { OFF, REACTIVE, PREDICTIVE }
+const LONGITUDINAL_NAMES: Array = ["OFF", "REACTIVE", "PREDICTIVE"]
+var longitudinal: int = Longitudinal.OFF
+var intent_snapshot: Intent = Intent.new()
+var anticipator: Anticipator = Anticipator.new()
+var _combined: Dictionary = {}
 var _dt: float = 1.0 / 120.0
 ## Test hook for the isolated rider: Callable() -> [RiderDynamicState, RiderTaskSet] used instead of the observer.
 var scripted: Callable = Callable()
@@ -71,6 +84,58 @@ func set_mode(new_mode: int) -> void:
 		# Undo the legacy gain schedule: live runs on the built gains.
 		for joint_name in Scheduler.JOINTS:
 			controller.apply_gain_schedule(joint_name, 1.0, 1.0)
+
+
+func set_longitudinal(new_value: int) -> void:
+	if new_value == longitudinal or new_value < Longitudinal.OFF or new_value > Longitudinal.PREDICTIVE:
+		return
+	anticipator.reset()
+	_combined = {}
+	longitudinal = new_value
+
+
+## The one place where anticipation joins the planner's measured objectives: a COPY of the tasks with the lateral
+## objective removed and, when PREDICTIVE, max(measured, anticipated) for the longitudinal ones.
+func _longitudinal_tasks(state, tasks, dt: float):
+	if longitudinal == Longitudinal.PREDICTIVE:
+		var mass: float = 0.0
+		for body in _rider.bodies.values():
+			mass += body.mass
+		var bike = _rider.motorcycle
+		for body in [bike.chassis, bike.steering, bike.fork_slider, bike.swingarm, bike.front_wheel, bike.rear_wheel]:
+			mass += body.mass
+		anticipator.compute(intent_snapshot, state, bike, mass, dt)
+	_combined = {}
+	if tasks == null:
+		return null
+	var out = TaskSet.new()
+	out.timestamp = tasks.timestamp
+	out.state_validity = tasks.state_validity
+	out.overall_confidence = tasks.overall_confidence
+	out.balance = tasks.balance.duplicate()
+	out.bracing = tasks.bracing.duplicate()
+	out.posture = tasks.posture
+	out.event_readiness = tasks.event_readiness
+	var com: Vector3 = out.balance.get("desired_com_displacement", Vector3(NAN, NAN, NAN))
+	if not (tasks.state_validity and is_finite(com.z)):
+		return out
+	var reactive_z: float = com.z
+	var trunk: float = out.bracing.get("trunk_demand", 0.0)
+	var leg: float = out.bracing.get("leg_support_demand", 0.0)
+	_combined = {"reactive_z": reactive_z, "reactive_brace": trunk}
+	if longitudinal == Longitudinal.PREDICTIVE:
+		var extra_brake: float = maxf(anticipator.braking - maxf(reactive_z, 0.0) / Planner.MAX_REARWARD, 0.0)
+		var extra_drive: float = maxf(anticipator.driving - maxf(-reactive_z, 0.0) / (0.5 * Planner.MAX_REARWARD), 0.0)
+		com.z += Planner.MAX_REARWARD * (extra_brake - 0.5 * extra_drive)
+		var arms: float = 0.5 * (float(_rider.grips["right"].gripped) + float(_rider.grips["left"].gripped))
+		var share: float = 1.3 - 0.3 * arms
+		out.bracing["trunk_demand"] = maxf(trunk, clampf(maxf(anticipator.braking, 0.6 * anticipator.driving) * share, 0.0, 1.0))
+		out.bracing["leg_support_demand"] = maxf(leg, clampf(anticipator.braking * share, 0.0, 1.0))
+	com.x = 0.0
+	out.balance["desired_com_displacement"] = com
+	_combined["combined_z"] = com.z
+	_combined["combined_brace"] = out.bracing.get("trunk_demand", 0.0)
+	return out
 
 
 func set_steering_mode(new_mode: int) -> void:
@@ -126,6 +191,10 @@ func update(controller, dt: float) -> void:
 	var intent: Dictionary = {}
 	if use_intent and bike.controls != null:
 		intent = {"steering": bike.controls.steering}
+	if longitudinal != Longitudinal.OFF:
+		intent_snapshot.read(bike, world.simulation_time)
+		tasks = _longitudinal_tasks(state, tasks, dt)
+		intent = {}
 	generator.compute(state, null if neutral_posture else tasks, world.simulation_time, intent, dt)
 	if steering_mode != SteeringMode.DISABLED or mapper.offset != 0.0:
 		_compute_steering(controller, state, dt)
@@ -192,6 +261,21 @@ func _record(controller) -> void:
 		var grip = _rider.grips[side]
 		row["grip_force_" + side] = grip.last_force if grip.gripped else 0.0
 		row["grip_moment_" + side] = Estimator.grip_torque_on_bar(grip, _dt, pivot, axis) if grip.gripped else 0.0
+	row["longitudinal"] = LONGITUDINAL_NAMES[longitudinal]
+	if longitudinal != Longitudinal.OFF:
+		for field in ["throttle_request", "throttle_delivered", "brake_shared_request", "front_brake_request",
+				"rear_brake_request", "front_target", "rear_target", "front_lever", "rear_lever", "front_torque_max",
+				"rear_torque_max", "front_ramp_time", "rear_ramp_time", "front_torque_limit", "rear_torque_limit",
+				"front_torque_actual", "rear_torque_actual"]:
+			row[field] = intent_snapshot.get(field)
+		row["intent_time"] = intent_snapshot.time
+		row["accel_forward"] = -observer.state.linear_accel.z if observer.state != null and observer.state.is_valid("linear_accel") else NAN
+		row["anticipated_braking"] = anticipator.braking
+		row["anticipated_driving"] = anticipator.driving
+		row["expected_brake_accel"] = anticipator.expected_brake_accel
+		row["expected_drive_accel"] = anticipator.expected_drive_accel
+		for key in ["reactive_z", "reactive_brace", "combined_z", "combined_brace"]:
+			row[key] = _combined.get(key, NAN)
 	if observer.state != null and observer.tasks != null:
 		var desired: Vector3 = observer.tasks.balance.get("desired_com_displacement", Vector3(NAN, NAN, NAN))
 		row["desired_com_x"] = desired.x

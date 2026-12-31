@@ -1,42 +1,38 @@
 # Handoff
 
 ## 1. Assignment
-GIRC Steering-Effort Controller: rider steers through physical arm actuation and grips only; independent DISABLED / SHADOW / LIVE mode.
+Longitudinal intent and predictive rider posture: intent / delivery / measurement separation, anticipatory + reactive bracing,
+brake-setting awareness, F5 steering / brake panel. No lateral lean, no ABS / TC.
 
 ## 2. Status (at delivery)
-Branch `girc-steering-effort` from `main` `b2946fb` (PR #19 merged). One local commit, not pushed. No PR touched.
-The core pathway and steering-only / combined riding work headless. Several assignment items are incomplete (section 6): not completion-ready.
+Branch `girc-longitudinal-intent` from `04cb665` (head of PR #20, observed open and unmerged). One local commit, not pushed.
+STACKED ON PR #20: apply after it. PR #20's own open points (steering) still stand.
 
-## 3. What exists
-`rider_steering_effort_controller.gd` (desired N m), `rider_arm_effort_mapper.gd` (N m -> arm-IK bar offset), composition and mode in
-`rider_pose_source.gd`, `GircPoseGenerator.arm_solution()` (geometry query), F8 in `girc_debug.tscn`, `Tests/test_girc_steering.gd`,
-tools in `Tests/girc_steering/` (`gate_a.gd`, `ride.gd`, `com_diag.gd`). Design and measurements: `ARCHITECTURE.md`, "GIRC steering effort".
+## 3. Implemented
+`rider_control_intent.gd`, `rider_longitudinal_anticipator.gd`, composition and `OFF / REACTIVE / PREDICTIVE` in `rider_pose_source.gd`
+(default OFF; F11 in `girc_debug.tscn`; acts only with pose GIRC_LIVE), `set_throttle_request` (no physics effect), F5 subsections.
+Control paths, mappings and measurements: `ARCHITECTURE.md`, "Longitudinal intent and anticipation".
 
 ## 4. Verification
-- VERIFIED: every `Tests/test_*.gd` file by file (Godot 4.7, headless): 867 passed, 36 failed; the 36 names match `b2946fb`.
-  `test_tire_patch_sampler.gd` does not load. After that run only the two speed-fade constants changed; `test_girc_steering.gd` was rerun (6/6).
-- VERIFIED (scripted headless rides): upright, both grips held, no arm saturation for starts at 5-35 m/s (straight, left, right, reversal),
-  full command and slalom at 8-35, braking 0.25 in a left turn at 15 and 25, GIRC posture active at 8-35.
-- VERIFIED on an earlier build of this work only: releasing either hand at 10, 15 and 25 m/s stayed upright.
-- UNVERIFIED: any manual or graphical riding.
+- VERIFIED: every `Tests/test_*.gd` file by file (Godot 4.7, headless): 875 passed, 36 failed, the same names as at `04cb665`;
+  `test_tire_patch_sampler.gd` does not load. `test_girc_longitudinal.gd` was corrected (float compare) and rerun within that total.
+- VERIFIED: `motorcycle_test.tscn` and `girc_debug.tscn` run headless without script errors.
+- UNVERIFIED: the F5 layout and F11 telemetry were not looked at on a display; no manual riding.
 
-## 5. Legacy mechanism (by reading `rider_steering_pose.gd`)
-Arm targets offset from the true bar angle by a lean / bar feedback law, coupled with posture. Which part produces its oscillation was NOT analysed.
+## 5. Open
+- Physical tracking limits the effect: planned rearward COM about 41 mm under default full braking, actual about 10 mm.
+  Cause not isolated; gains, limits and physics untouched.
+- Lead over reactive posture is modest (LEAD 0.3 s; earliest visible in COM with long application times).
+- High front torque (450 N m) saturates arm joints (30 step-joint samples reactive, 22 predictive).
+- Brake forecast limits are measured on the flat default ground and prototype only. Drive forecast is 7-12 % high (no drag).
+- Throttle launch from rest is not anticipated (posture is gated below 2 m/s, by the existing generator).
+- Full-to-partial braking and repeated application were not run as scenarios; chatter was not measured.
+- Release uses the brake ramp (unchanged). Release delay / separate release time not justified by this work.
 
-## 6. Open
-- Turns started at 4 m/s fall as the bike coasts towards 2.5 m/s. No standstill or low-speed balance.
-- Lean lags after release at high speed (about 0.09 rad still present 3-5 s after a right turn at 35 m/s).
-- Mapper gain measured only for the built posture at centred bar; not for other torso / lateral postures or steering angles.
-- No per-arm effort allocation: both arms are solved geometrically; saturation and released grip are only flagged.
-- Gate A free-bar steering response not characterised separately. No throttle or commanded speed-change test.
-- COM (held bike): target pose matches the lateral request, actual reaches about 40 % (0.022-0.024 of 0.06 m), in both orders, with no
-  saturation; residual up to 0.009 m after returning. Cause (actuator compliance vs seat friction / contacts) NOT isolated.
-  Rearward 0.06 reaches 0.049 held; braking / coast / acceleration comparison NOT run. Right grip released + rearward: left elbow saturates.
-- The controller has the shape of a cascade (roll loop -> bar objective -> bar effort), similar in kind to the legacy law.
+## 6. Manual check (`Scenes/girc_debug.tscn`)
+Pose GIRC_LIVE, F8 to steering LIVE, F11 to REACTIVE, gain speed, brake (S), front (V), rear (B), tap and hold, release, throttle.
+Repeat in PREDICTIVE. In F5 set long application times and repeat. Watch: preparation on key press, forward lurch, relaxation on
+release, no brace when stationary, none with torque 0.
 
-## 7. Manual check (`Scenes/girc_debug.tscn`)
-Select pose GIRC_LIVE, press F8 until STEERING EFFORT: LIVE. Gain speed, then: ride straight 20 s; small left, release; small right; reversal;
-slalom; brake in a turn. Watch for shake in the bar, slow return to upright, arm offset LIMITED, and wanted vs measured effort.
-
-## 8. Next action
-Manual riding by the user; then posture-dependent mapper characterisation and the braking COM comparison.
+## 7. Next action
+Review and manual comparison; then find why actual COM follows so little of the planned longitudinal shift.

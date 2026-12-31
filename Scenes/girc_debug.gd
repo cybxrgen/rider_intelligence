@@ -3,6 +3,7 @@ extends "res://Scenes/motorcycle_test.gd"
 ## the read-only GIRC tap and its panel. F9 panel, F10 freeze display. Starts paused. Run with `-- --no-girc` to leave GIRC
 ## out entirely. EXPERIMENTAL rider pose source: F7 cycles LEGACY (default) -> GIRC_SHADOW -> GIRC_LIVE, or start with
 ## `-- --girc-mode=shadow|live`. Only GIRC_LIVE changes how the rider behaves. It steers and balances only with steering effort LIVE:
+## F11 cycles longitudinal validation OFF -> REACTIVE -> PREDICTIVE (lateral posture off; anticipation in PREDICTIVE).
 ## F8 cycles the steering-effort mode DISABLED (default) -> SHADOW -> LIVE (LIVE acts only with pose GIRC_LIVE).
 ## F6 starts / stops recording pose targets and actuator response (CSV in user://girc_sessions).
 
@@ -89,6 +90,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_F8:
 			pose_source.set_steering_mode((pose_source.steering_mode + 1) % PoseSource.STEERING_NAMES.size())
 			return
+		if event.keycode == KEY_F11:
+			pose_source.set_longitudinal((pose_source.longitudinal + 1) % PoseSource.LONGITUDINAL_NAMES.size())
+			return
 		if event.keycode == KEY_F6:
 			if pose_source.recording:
 				DirAccess.make_dir_recursive_absolute("user://girc_sessions")
@@ -110,6 +114,18 @@ func _process(delta: float) -> void:
 	var g = pose_source.generator
 	var lines := PackedStringArray()
 	lines.append("RIDER POSE: %s%s" % [PoseSource.MODE_NAMES[pose_source.mode], "  REC %d" % pose_source.rows.size() if pose_source.recording else ""])
+	lines.append("LONGITUDINAL (F11): %s%s" % [PoseSource.LONGITUDINAL_NAMES[pose_source.longitudinal],
+		"  (not applied: needs pose GIRC_LIVE)" if pose_source.longitudinal != PoseSource.Longitudinal.OFF and pose_source.mode != PoseSource.Mode.GIRC_LIVE else ""])
+	if pose_source.longitudinal != PoseSource.Longitudinal.OFF and pose_source.intent_snapshot.valid:
+		var i = pose_source.intent_snapshot
+		lines.append("brake request F %.2f R %.2f | lever F %.2f R %.2f | torque limit set %.0f / %.0f, now %.0f / %.0f, measured %.0f / %.0f N m" % [
+			i.front_target, i.rear_target, i.front_lever, i.rear_lever, i.front_torque_max, i.rear_torque_max,
+			i.front_torque_limit, i.rear_torque_limit, i.front_torque_actual, i.rear_torque_actual])
+		var measured = pose_source.observer.state
+		lines.append("accel forward %+.2f m/s2 | brace reactive %.2f, anticipated brake %.2f drive %.2f, target %.2f | COM z target %+.3f m" % [
+			-measured.linear_accel.z if measured != null and measured.is_valid("linear_accel") else NAN,
+			pose_source._combined.get("reactive_brace", NAN), pose_source.anticipator.braking, pose_source.anticipator.driving,
+			pose_source._combined.get("combined_brace", NAN), pose_source._combined.get("combined_z", NAN)])
 	var live_steering: bool = pose_source.steering_mode == PoseSource.SteeringMode.LIVE
 	lines.append("STEERING EFFORT: %s%s" % [PoseSource.STEERING_NAMES[pose_source.steering_mode],
 		"  (not applied: needs pose GIRC_LIVE)" if live_steering and pose_source.mode != PoseSource.Mode.GIRC_LIVE else ""])

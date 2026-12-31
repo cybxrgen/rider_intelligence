@@ -708,3 +708,24 @@ The measured moment includes grip force moments AND the wrist-lock couple. Both 
 `k = (14/v)^2` clamped to 0.4..2, trim bounded to 0.02 rad (without it, about -0.07 rad steady lean at 25 m/s). Roll, delta, tau: + left.
 To lean left the bar first goes right. Authority fades in from 2.5 to 3.5 m/s; output is zero on stale or invalid state or lost wheel contact.
 Inputs are simulator truth. Limits and open points: `HANDOFF.md`.
+
+## Longitudinal intent and anticipation
+
+**Control paths.** Throttle: key target -> ramp in `motorcycle_test.gd` (2.5 / s up, 8 / s down) -> `MotorcycleControls.throttle`.
+The target is now also reported with `set_throttle_request` (diagnostic / rider input only). Brakes: shared and per-wheel requests ->
+target = max -> one ramp per lever in `MotorcycleControls` (1 / time, both directions, 0 = instant) -> axle friction torque bound
+lever x maximum -> measured motor impulse (previous step). Motion comes from the state estimator, never from a request.
+
+**Flow.** `rider_control_intent` (timestamped, same step as the state) -> `rider_longitudinal_anticipator` (lever / throttle
+LEAD = 0.3 s ahead on their own ramps -> expected acceleration -> demand on the planner's scale) -> a COPY of the planner tasks taking
+max(measured, anticipated), lateral objective and steering cue removed -> the existing generator and single publisher.
+The forecast fades 0.25-0.75 s after the controls settle, so measurement alone holds the posture; none below about 0.5 m/s.
+Nothing here reads slip or changes a command.
+
+**Brake mapping (measured, `brake_char.gd`, 270 kg).** Deceleration follows `(T_f/0.31 + T_r/0.32)/m` within a few percent
+(full lever, N m -> m/s^2: front 100 -> 1.30, 300 -> 3.58, 600 -> 6.76; rear 100 -> 1.26, 400 -> 4.09; 200+100 -> 3.56;
+400+200 -> 7.13; 600+400 -> 8.42). Forecast caps: rear 4.1 - 0.3 x front, total 8.4. Maximum torque sets the size of the
+forecast, application time its progression; neither is read as measured deceleration.
+
+**Drive mapping (`drive_char.gd`).** Torque curve x ratio x efficiency / radius / (mass + engine inertia x ratio^2 / radius^2);
+measured / forecast 0.88-0.93 over gears 1-6 and 25-100 % throttle.
