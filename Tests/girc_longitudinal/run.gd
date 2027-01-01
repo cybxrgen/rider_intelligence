@@ -15,18 +15,31 @@ static func command(name: String, t: float) -> Array:
 		"rear": return [0.0, 0.0, 1.0 if on else 0.0]
 		"step": return [0.0, (0.4 if t < 3.0 else 1.0) if on else 0.0, (0.4 if t < 3.0 else 1.0) if on else 0.0]
 		"throttle": return [1.0 if on else 0.0, 0.0, 0.0]
+		"partial_full": return _brake((0.4 if t < 2.8 else 1.0) if on else 0.0)
+		"full_partial": return _brake((1.0 if t < 2.8 else 0.4) if on else 0.0)
+		"repeat": return _brake(1.0 if on and fmod(t - 2.0, 0.6) < 0.3 else 0.0)
+		"throttle_brake": return [1.0 if t >= 2.0 and t < 3.5 else 0.0, 1.0 if t >= 3.5 and t < 5.0 else 0.0, 1.0 if t >= 3.5 and t < 5.0 else 0.0]
+		"partial_throttle": return [1.0 if t >= 3.5 and t < 5.0 else 0.0, 0.4 if t >= 2.0 and t < 3.5 else 0.0, 0.4 if t >= 2.0 and t < 3.5 else 0.0]
+		"alternate": return [1.0 if on and fmod(t - 2.0, 1.0) >= 0.5 else 0.0, 1.0 if on and fmod(t - 2.0, 1.0) < 0.5 else 0.0, 1.0 if on and fmod(t - 2.0, 1.0) < 0.5 else 0.0]
 		"brake_throttle": return [1.0 if t >= 4.0 and t < 6.0 else 0.0, 1.0 if on else 0.0, 1.0 if on else 0.0]
 	return [0.0, 0.0, 0.0]
 
 
 static func ride(cfg: Dictionary) -> Dictionary:
-	var drive: bool = cfg.name.contains("throttle")
+	var drive: bool = cfg.name.contains("throttle") or cfg.name == "alternate"
 	var rig = Rig.new(cfg.get("speed", 20.0), 2 if drive else 0)
 	var source = Source.install(rig.rider)
 	source.set_mode(Source.Mode.GIRC_LIVE)
 	source.set_steering_mode(Source.SteeringMode.LIVE)
 	source.set_longitudinal(cfg.get("longitudinal", Source.Longitudinal.PREDICTIVE))
 	source.recording = true
+	source.neutral_posture = cfg.get("neutral", false)
+	for key in ["lead", "prep_share"]:
+		if cfg.has(key):
+			source.anticipator.set(key, cfg[key])
+	for key in ["long_omega", "long_rate", "long_accel"]:
+		if cfg.has(key):
+			source.generator.set(key, cfg[key])
 	var s = rig.bike.controls.spec
 	s.max_front_brake_torque = cfg.get("tf", 250.0)
 	s.max_rear_brake_torque = cfg.get("tr", 150.0)
@@ -43,6 +56,10 @@ static func ride(cfg: Dictionary) -> Dictionary:
 			fault = true
 			break
 	return {"rows": source.rows, "source": source, "rig": rig, "fault": fault}
+
+
+static func _brake(level: float) -> Array:
+	return [0.0, level, level]
 
 
 ## Times after the 2 s request (s) at which things happen, and the peaks during the request.

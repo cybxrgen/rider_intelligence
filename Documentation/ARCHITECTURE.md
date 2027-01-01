@@ -729,3 +729,28 @@ forecast, application time its progression; neither is read as measured decelera
 
 **Drive mapping (`drive_char.gd`).** Torque curve x ratio x efficiency / radius / (mass + engine inertia x ratio^2 / radius^2);
 measured / forecast 0.88-0.93 over gears 1-6 and 25-100 % throttle.
+
+## Longitudinal timing
+
+Order in one step: inputs set -> force providers (suspensions, then controls: levers ramp) -> rider controller (state from the last
+completed step, intent, forecast, planner, trajectory, targets, actuator torques) -> solver. A request is therefore seen on its own step;
+measured acceleration, brake torque and body positions describe the previous step.
+
+**Forecast (replaces the LEAD description above).** `D = demand(acceleration of the requested levers)`,
+`s = acceleration the levers give 0.35 s from now / that`, `anticipated = D (0.4 + 0.6 s)`. Drive: the same with the torque curve;
+`s` is limited by the biting clutch, `D` is not. Then `max(measured, anticipated)`; braking gated by speed, drive by capability.
+
+**Trajectory (longitudinal modes only).** OMEGA 9 -> 18; Z rate 0.25 -> 0.4 m/s, accel 1.5 -> 5; BRACE / LEG rate 6, accel 60.
+Full braking, target COM 90 % / real COM effect 90 % (s): OMEGA 9: 0.43 / 0.61; 12: 0.34 / 0.33; 18: 0.24 / 0.28; 24: 0.19 / 0.26.
+
+**Before -> after, time to half way (s), default torques** (`latency.gd`; body = COM minus a neutral-posture run):
+
+| apply time | brake torque | target pose | body |
+|---|---|---|---|
+| 0 | 0.008 | 0.21 -> 0.13 | 0.23 -> 0.19 |
+| 0.15 | 0.08 | 0.21 -> 0.13 | 0.27 -> 0.21 |
+| 0.4 | 0.21 | 0.22 -> 0.13 | 0.30 -> 0.18 |
+| 0.8 | 0.40 | 0.39 -> 0.15 | 0.62 -> 0.21 |
+| 1.5 | 0.75 | 0.80 -> 0.21 | 1.12 -> 0.20 |
+
+"Half way" is of each run's own value 1.5 s after the request.

@@ -13,7 +13,7 @@ Completed milestones, stages and sub-increments are not recorded in this documen
 - Stage 3 (shadow task planner) delivered, awaiting review. Stage 4 is not authorised.
 - Stage 3 follow-up (balance characterization, real-bump readiness, live viewer) delivered, awaiting user review; one timing check fails at 5 m/s. Stage 3B-c stays gated.
 - Stage 3 closeout delivered, awaiting review: hazard gate and COM diagnostics done; bump timing gate OPEN at 5 m/s. Stage 4 and 3B-c not authorised.
-- Active rider integration delivered, awaiting review: opt-in `GIRC_LIVE` posture without steering (`PROJECT_STATE.md`). Steering-effort control is required before live can be ridden. An experimental steering-effort mode (off by default) is delivered, awaiting review and manual riding (`HANDOFF.md`). Longitudinal intent / anticipatory posture (off by default) is delivered on top of it, awaiting review.
+- Active rider integration delivered, awaiting review: opt-in `GIRC_LIVE` posture without steering (`PROJECT_STATE.md`). Steering-effort control is required before live can be ridden. An experimental steering-effort mode (off by default) is delivered, awaiting review and manual riding (`HANDOFF.md`). Longitudinal intent / anticipatory posture (off by default) is delivered on top of it, awaiting review. Longitudinal posture timing was then corrected (stacked delivery, awaiting manual check).
 - Separate steering control from arm posture / IK. Evidence: `RIDER_CONVERGED_BASELINE_B2.md`.
 - **Stage 3B-b.2 STOPPED / SUPERSEDED:** baseline characterization is suspended because the current pose system has a steering/arm feedback oscillation and is to be replaced.
 - Re-characterize the unchanged-rider baseline only after the replacement exists, then re-state targets.

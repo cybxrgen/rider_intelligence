@@ -92,6 +92,7 @@ func set_longitudinal(new_value: int) -> void:
 	anticipator.reset()
 	_combined = {}
 	longitudinal = new_value
+	generator.longitudinal_response = new_value != Longitudinal.OFF
 
 
 ## The one place where anticipation joins the planner's measured objectives: a COPY of the tasks with the lateral
@@ -119,9 +120,16 @@ func _longitudinal_tasks(state, tasks, dt: float):
 	var com: Vector3 = out.balance.get("desired_com_displacement", Vector3(NAN, NAN, NAN))
 	if not (tasks.state_validity and is_finite(com.z)):
 		return out
-	var reactive_z: float = com.z
-	var trunk: float = out.bracing.get("trunk_demand", 0.0)
-	var leg: float = out.bracing.get("leg_support_demand", 0.0)
+	# Measured braking is gated by speed as before (a stopped machine carries no deceleration); measured drive is not.
+	var rolling: float = smoothstep(0.5, 2.0, state.forward_speed) if state.is_valid("forward_speed") else 0.0
+	var gate: float = rolling if com.z > 0.0 else 1.0
+	var reactive_z: float = com.z * gate
+	com.z = reactive_z
+	var trunk: float = out.bracing.get("trunk_demand", 0.0) * gate
+	var leg: float = out.bracing.get("leg_support_demand", 0.0) * gate
+	out.bracing["trunk_demand"] = trunk
+	out.bracing["leg_support_demand"] = leg
+	out.balance["longitudinal_gated"] = true
 	_combined = {"reactive_z": reactive_z, "reactive_brace": trunk}
 	if longitudinal == Longitudinal.PREDICTIVE:
 		var extra_brake: float = maxf(anticipator.braking - maxf(reactive_z, 0.0) / Planner.MAX_REARWARD, 0.0)
@@ -274,6 +282,23 @@ func _record(controller) -> void:
 		row["anticipated_driving"] = anticipator.driving
 		row["expected_brake_accel"] = anticipator.expected_brake_accel
 		row["expected_drive_accel"] = anticipator.expected_drive_accel
+		row["forecast_trust"] = anticipator.trust
+		for field in ["preparatory_braking", "preparatory_driving", "predicted_front_lever", "predicted_rear_lever",
+				"final_brake_accel", "final_drive_accel", "drive_capable"]:
+			row[field] = anticipator.get(field)
+		# Generator stage (this step) and target against body, both in the chassis frame.
+		row["gen_goal_z"] = generator.goal[Generator.P.Z]
+		row["gen_value_z"] = generator.value[Generator.P.Z]
+		row["gen_rate_z"] = generator.rate[Generator.P.Z]
+		row["gen_goal_brace"] = generator.goal[Generator.P.BRACE]
+		row["gen_value_brace"] = generator.value[Generator.P.BRACE]
+		var inverse: Quaternion = chassis.orientation.inverse()
+		for part in ["pelvis", "torso"]:
+			var body = _rider.bodies[part]
+			var at: Vector3 = inverse * (body.position - chassis.position)
+			row[part + "_z"] = at.z
+			row[part + "_pitch"] = (inverse * body.orientation).get_euler().x
+		row["target_pelvis_z"] = generator.target.pelvis.origin.z
 		for key in ["reactive_z", "reactive_brace", "combined_z", "combined_brace"]:
 			row[key] = _combined.get(key, NAN)
 	if observer.state != null and observer.tasks != null:

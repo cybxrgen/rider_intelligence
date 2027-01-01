@@ -25,7 +25,7 @@ func _initialize() -> void:
 			if i >= 150:
 				var d = rig.bike.controls.drivetrain
 				var intent = Run.Source.Intent.new().read(rig.bike, rig.world.simulation_time)
-				raw += Run.Source.Anticipator.new()._drive_accel(intent, rig.bike, 270.0) / 90.0
+				raw += Run.Source.Anticipator.new()._drive_accel(intent.throttle_delivered, rig.bike, 270.0, INF) / 90.0
 		var v1: float = rig.bike.chassis.linear_velocity.dot(rig.bike.chassis.orientation * Vector3.FORWARD)
 		var measured: float = (v1 - v0) / (89.0 / 120.0)
 		print("gear %d throttle %.2f from %4.0f: forecast %6.2f measured %6.2f ratio %.2f" % [gear, float(a[1]), float(a[2]), raw, measured, measured / raw])

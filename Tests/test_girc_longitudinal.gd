@@ -59,9 +59,9 @@ func test_c_brake_forecast_uses_torque_and_ramp() -> void:
 	check(Anticipator.brake_accel(1.0, 1.0, 100.0, 60.0, 0.31, 0.32, 270.0) < 0.5 * a, "less authority")
 	check(Anticipator.brake_accel(1.0, 1.0, 0.0, 0.0, 0.31, 0.32, 270.0) == 0.0, "zero torque")
 	check(Anticipator.brake_accel(1.0, 1.0, 600.0, 400.0, 0.31, 0.32, 270.0) <= Anticipator.TOTAL_LIMIT, "grip limit")
-	var slow := Anticipator.predicted_lever(0.0, 1.0, 1.0 / 1.5, 1.0 / 1.5)
-	check(Anticipator.predicted_lever(0.0, 1.0, 1.0 / 0.4, 1.0 / 0.4) > slow and slow > 0.0, "ramp shapes progression")
-	check(Anticipator.predicted_lever(0.0, 0.5, 100.0, 100.0) == 0.5, "partial request is not full")
+	var slow := Anticipator.predicted_lever(0.0, 1.0, 1.0 / 1.5, 1.0 / 1.5, 0.35)
+	check(Anticipator.predicted_lever(0.0, 1.0, 1.0 / 0.4, 1.0 / 0.4, 0.35) > slow and slow > 0.0, "ramp shapes progression")
+	check(Anticipator.predicted_lever(0.0, 0.5, 100.0, 100.0, 0.35) == 0.5, "partial request is not full")
 
 
 func test_d_invalid_inputs_and_standstill_give_no_anticipation() -> void:
@@ -138,6 +138,88 @@ func test_h_lateral_objective_is_removed_from_a_copy() -> void:
 	tasks.state_validity = true
 	tasks.balance = {"valid": true, "confidence": 1.0, "desired_com_displacement": Vector3(0.06, 0.0, 0.02)}
 	tasks.bracing = {"trunk_demand": 0.3, "leg_support_demand": 0.2}
-	var out = source._longitudinal_tasks(State.new(), tasks, DT)
+	var state := State.new()
+	state.put("forward_speed", 20.0)
+	var out = source._longitudinal_tasks(state, tasks, DT)
 	check(out.balance.desired_com_displacement == Vector3(0.0, 0.0, 0.02), "lateral removed, longitudinal kept")
 	check(is_equal_approx(tasks.balance.desired_com_displacement.x, 0.06), "planner data stays for diagnostics")
+
+
+## First time (s after the 2 s request) `key` covers half of its way to its value 1.5 s after the request.
+func _half(rows: Array, key: String) -> float:
+	var base: float = rows[239][key]
+	var span: float = rows[420][key] - base
+	for i in range(240, 421):
+		if (rows[i][key] - base) / span >= 0.5:
+			return (i - 240) * DT
+	return 99.0
+
+
+func test_i_onset_is_immediate_and_long_ramps_do_not_delay_preparation() -> void:
+	for ramp in [0.0, 0.15, 0.8, 1.5]:
+		var r: Dictionary = Run.ride({"name": "both", "rf": ramp, "rr": ramp, "seconds": 3.6})
+		check(r.rows[240].anticipated_braking > 0.0 and r.rows[239].anticipated_braking == 0.0, "same step, ramp %s" % ramp)
+		check(_half(r.rows, "planned_com_z") < 0.25, "target half way by %.3f, ramp %s" % [_half(r.rows, "planned_com_z"), ramp])
+		if ramp >= 0.8:
+			check(_half(r.rows, "planned_com_z") < _half(r.rows, "front_lever") - 0.15, "ahead of the brake force, ramp %s" % ramp)
+
+
+func test_j_trajectory_is_faster_only_in_longitudinal_modes_and_stays_bounded() -> void:
+	var rig = _rig()
+	var source = Source.install(rig.rider)
+	check(not source.generator.longitudinal_response, "OFF keeps the original trajectory")
+	source.set_longitudinal(Source.Longitudinal.REACTIVE)
+	check(source.generator.longitudinal_response, "longitudinal mode")
+	source.set_longitudinal(Source.Longitudinal.OFF)
+	check(not source.generator.longitudinal_response, "restored")
+	for name in ["partial_full", "full_partial", "repeat", "alternate", "throttle_brake"]:
+		var r: Dictionary = Run.ride({"name": name, "seconds": 5.0})
+		check(not r.fault, name)
+		for i in range(241, r.rows.size()):
+			var step: float = absf(r.rows[i].gen_value_z - r.rows[i - 1].gen_value_z)
+			var accel: float = absf(r.rows[i].gen_rate_z - r.rows[i - 1].gen_rate_z) / DT
+			if step > source.generator.LONG_RATE[0] * DT + 1.0e-6 or accel > source.generator.LONG_ACCEL[0] + 1.0e-3:
+				check(false, "%s trajectory bound at row %d" % [name, i])
+				break
+
+
+## Launch inside the first second, before the unbalanced standing machine has leaned.
+func _launch(gear: int) -> Dictionary:
+	var rig = Run.Rig.new(0.0, gear)
+	var source = Source.install(rig.rider)
+	source.set_mode(Source.Mode.GIRC_LIVE)
+	source.set_longitudinal(Source.Longitudinal.PREDICTIVE)
+	var throttle: float = 0.0
+	var clutch: float = 1.0
+	var out := {"pulled": 0.0, "released": 0.0, "target_z": 0.0, "speed_at_onset": -1.0}
+	for i in 120:
+		var t: float = i * DT
+		throttle = minf(1.0 if t >= 0.1 else 0.0, throttle + 2.5 * DT)
+		if t >= 0.5:
+			clutch = maxf(0.0, clutch - 2.0 * DT)
+		rig.bike.controls.set_throttle_request(1.0 if t >= 0.1 else 0.0, 2.5, 8.0)
+		rig.bike.controls.set_inputs(throttle, 0.0, 0.0, clutch)
+		rig.world.step()
+		var demand: float = source.anticipator.driving
+		out["pulled" if t < 0.5 else "released"] = maxf(out["pulled" if t < 0.5 else "released"], demand)
+		if demand > 0.05 and out.speed_at_onset < 0.0:
+			out.speed_at_onset = rig.bike.chassis.linear_velocity.length()
+		out.target_z = minf(out.target_z, source.generator.value[1])
+	return out
+
+
+func test_k_launch_needs_a_drivetrain_that_can_transmit() -> void:
+	var first := _launch(1)
+	check(first.pulled == 0.0, "clutch pulled: nothing")
+	check(first.released > 0.3 and first.target_z < -0.01, "prepares forward on release")
+	check(first.speed_at_onset >= 0.0 and first.speed_at_onset < 0.5, "starts from rest (%.2f m/s)" % first.speed_at_onset)
+	var neutral := _launch(0)
+	check(neutral.released == 0.0, "neutral: nothing")
+	var rig = _rig(0.15, 0.15, 0.0)
+	rig.bike.controls.drivetrain.stalled = true
+	var source = Source.install(rig.rider)
+	source.set_mode(Source.Mode.GIRC_LIVE)
+	source.set_longitudinal(Source.Longitudinal.PREDICTIVE)
+	rig.bike.controls.set_throttle_request(1.0, 2.5, 8.0)
+	rig.world.step()
+	check(not source.anticipator.drive_capable and source.anticipator.driving == 0.0, "stalled: nothing")

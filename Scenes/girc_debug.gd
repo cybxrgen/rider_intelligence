@@ -17,6 +17,7 @@ const BUMP_Z: float = -25.0
 const BUMP_HEIGHT: float = 0.05
 const BUMP_HALF: float = 0.25
 
+var _com_rest_z: float = 0.0
 var girc_enabled: bool = true
 var girc_tap = null
 var girc_view: GircView = null
@@ -126,6 +127,20 @@ func _process(delta: float) -> void:
 			-measured.linear_accel.z if measured != null and measured.is_valid("linear_accel") else NAN,
 			pose_source._combined.get("reactive_brace", NAN), pose_source.anticipator.braking, pose_source.anticipator.driving,
 			pose_source._combined.get("combined_brace", NAN), pose_source._combined.get("combined_z", NAN)])
+		var a = pose_source.anticipator
+		var gen = pose_source.generator
+		var com: float = pose_source.rider_com_chassis().z
+		var task_z: float = pose_source._combined.get("combined_z", 0.0)
+		# The body reference is held from the last moment the task was near neutral.
+		if absf(task_z) < 0.002 and absf(gen.value[PoseSource.Generator.P.Z]) < 0.002:
+			_com_rest_z = com
+		lines.append("forecast: prep %.2f/%.2f | accel ahead %.1f of %.1f (brake) %.1f of %.1f (drive) | lever ahead %.2f/%.2f | trust %.2f | drive %s" % [
+			a.preparatory_braking, a.preparatory_driving, a.expected_brake_accel, a.final_brake_accel, a.expected_drive_accel,
+			a.final_drive_accel, a.predicted_front_lever, a.predicted_rear_lever, a.trust, "can transmit" if a.drive_capable else "disconnected"])
+		# Read left to right: a gap between two neighbours shows which stage is behind.
+		lines.append("STAGES com z (mm): task %+.0f -> trajectory %+.0f (rate %+.0f mm/s) -> target pose %+.0f -> body %+.0f" % [
+			1000.0 * task_z, 1000.0 * gen.value[PoseSource.Generator.P.Z], 1000.0 * gen.rate[PoseSource.Generator.P.Z],
+			1000.0 * gen.planned_com_shift.z, 1000.0 * (com - _com_rest_z)])
 	var live_steering: bool = pose_source.steering_mode == PoseSource.SteeringMode.LIVE
 	lines.append("STEERING EFFORT: %s%s" % [PoseSource.STEERING_NAMES[pose_source.steering_mode],
 		"  (not applied: needs pose GIRC_LIVE)" if live_steering and pose_source.mode != PoseSource.Mode.GIRC_LIVE else ""])

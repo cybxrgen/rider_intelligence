@@ -1,38 +1,45 @@
 # Handoff
 
 ## 1. Assignment
-Longitudinal intent and predictive rider posture: intent / delivery / measurement separation, anticipatory + reactive bracing,
-brake-setting awareness, F5 steering / brake panel. No lateral lean, no ABS / TC.
+Diagnose and correct longitudinal posture timing latency (intent -> anticipation -> task -> trajectory -> joints -> body).
 
 ## 2. Status (at delivery)
-Branch `girc-longitudinal-intent` from `04cb665` (head of PR #20, observed open and unmerged). One local commit, not pushed.
-STACKED ON PR #20: apply after it. PR #20's own open points (steering) still stand.
+Branch `girc-posture-timing` from `19fa2d3` (head of PR #21, observed open and unmerged; PR #20 also open). One local commit, not pushed.
+STACKED ON PR #21. Their open points still stand.
 
-## 3. Implemented
-`rider_control_intent.gd`, `rider_longitudinal_anticipator.gd`, composition and `OFF / REACTIVE / PREDICTIVE` in `rider_pose_source.gd`
-(default OFF; F11 in `girc_debug.tscn`; acts only with pose GIRC_LIVE), `set_throttle_request` (no physics effect), F5 subsections.
-Control paths, mappings and measurements: `ARCHITECTURE.md`, "Longitudinal intent and anticipation".
+## 3. Corrected
+- Forecast model: demand = requested authority, scheduled `lead` 0.35 s ahead of the control ramps, 40 % taken at onset.
+  Before, it followed the lever 0.3 s ahead through the 1 m/s^2 dead zone, so long ramps started late and crept.
+- Composition: longitudinal modes gate their own terms; drive preparation needs a drivetrain that can transmit, not forward speed.
+- Pose target: faster bounded trajectory for Z / BRACE / LEG in longitudinal modes only (`OFF` unchanged).
+Figures: `ARCHITECTURE.md`, "Longitudinal timing".
 
-## 4. Verification
-- VERIFIED: every `Tests/test_*.gd` file by file (Godot 4.7, headless): 875 passed, 36 failed, the same names as at `04cb665`;
-  `test_tire_patch_sampler.gd` does not load. `test_girc_longitudinal.gd` was corrected (float compare) and rerun within that total.
-- VERIFIED: `motorcycle_test.tscn` and `girc_debug.tscn` run headless without script errors.
-- UNVERIFIED: the F5 layout and F11 telemetry were not looked at on a display; no manual riding.
+## 4. Correction of the previous handoff
+"Actual about 10 mm of 41 mm" mixed the posture's effect with the displacement braking itself causes. Against an otherwise identical
+neutral-posture run the posture moved the real COM 31-34 mm (old code, short ramps).
 
-## 5. Open
-- Physical tracking limits the effect: planned rearward COM about 41 mm under default full braking, actual about 10 mm.
-  Cause not isolated; gains, limits and physics untouched.
-- Lead over reactive posture is modest (LEAD 0.3 s; earliest visible in COM with long application times).
-- High front torque (450 N m) saturates arm joints (30 step-joint samples reactive, 22 predictive).
-- Brake forecast limits are measured on the flat default ground and prototype only. Drive forecast is 7-12 % high (no drag).
-- Throttle launch from rest is not anticipated (posture is gated below 2 m/s, by the existing generator).
-- Full-to-partial braking and repeated application were not run as scenarios; chatter was not measured.
-- Release uses the brake ramp (unchanged). Release delay / separate release time not justified by this work.
+## 5. Verification
+- VERIFIED: every `Tests/test_*.gd` file by file (Godot 4.7, headless): 878 passed, 36 failed, the same names as at `19fa2d3`;
+  `test_tire_patch_sampler.gd` does not load.
+- VERIFIED: both scenes run headless without script errors; the new viewer lines executed headless.
+- UNVERIFIED: viewer and F5 layout on a display; manual riding; whether the timing now FEELS right.
 
-## 6. Manual check (`Scenes/girc_debug.tscn`)
-Pose GIRC_LIVE, F8 to steering LIVE, F11 to REACTIVE, gain speed, brake (S), front (V), rear (B), tap and hold, release, throttle.
-Repeat in PREDICTIVE. In F5 set long application times and repeat. Watch: preparation on key press, forward lurch, relaxation on
-release, no brace when stationary, none with torque 0.
+## 6. Remaining physical limits (cause not isolated; no gain, limit or physics changes)
+- Default torques, full braking: real COM effect about 33 of 41 mm (80 %); pelvis 35 of 48 mm. Largest tracking errors: elbows,
+  shoulders (closed chain with the grips); hips and knees grow when the posture is commanded (seat / peg contact suspected).
+- Apply times 0-0.15 s leave no window: body half way at 0.19-0.21 s, deceleration at 0.05-0.13 s.
+- Long ramps: the body moves early, then stalls well short (about 18 of 30 mm at 1.5 s apply) until the demand is much larger.
 
-## 7. Next action
-Review and manual comparison; then find why actual COM follows so little of the planned longitudinal shift.
+## 7. Open
+- Task objective ripples a few mm with measured deceleration (reactive term); the trajectory absorbs it.
+- Alternating brake / throttle faster than 1 Hz: the two forecasts cross-fade for about 0.1 s.
+- Launch: preparation starts at clutch bite, so a dumped clutch leaves almost no window. Nothing at a standstill with clutch pulled.
+- `lead`, `prep_share` and the trajectory values are judged from headless traces only.
+
+## 8. Manual check (`Scenes/girc_debug.tscn`)
+Pose GIRC_LIVE, F8 to steering LIVE, F11 to PREDICTIVE; F10 freezes. Record (F6) and note, for apply times 0.15, 0.8, 1.5 s (F5):
+does bracing start on the key press; is it ahead of the forward lurch; any rebound or overshoot; release; tap braking; part
+braking; launch (hold clutch, throttle, release). The STAGES line shows task -> trajectory -> target pose -> body.
+
+## 9. Next action
+Manual riding; then isolate what stalls the body on long ramps (seat friction against arm closed chain).

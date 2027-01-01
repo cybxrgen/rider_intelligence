@@ -275,3 +275,6 @@ GDScript lambdas capture locals by value: pass a changing command to a fixture t
 
 `Tests/test_girc_longitudinal.gd`. Tools: `Tests/girc_longitudinal/run.gd -- <scenario> <Tf> <Tr> <ramp_f> <ramp_r> [csv]`
 (reactive against predictive), `brake_char.gd -- front,rear`, `drive_char.gd -- gear,throttle,speed`.
+
+`Tests/girc_longitudinal/latency.gd -- name:front_ramp:rear_ramp ... [csv=/prefix] [gen=omega,rate,accel]`: per-stage t10 / t50 / t90
+and synchronized CSV. Compare body motion with a neutral-posture run under the same loading, never with the pre-braking position.
