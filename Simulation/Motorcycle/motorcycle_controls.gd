@@ -72,6 +72,11 @@ const ClutchConstraint = preload("res://Simulation/Motorcycle/drivetrain_clutch_
 const AIR_DELAY: float = 0.05
 
 var throttle: float = 0.0
+## What the player asks for before the input layer's throttle ramp, and that ramp's rates (1/s). Read by the rider's
+## anticipation only; no physics uses them. NAN = not reported.
+var throttle_request: float = NAN
+var throttle_rate_up: float = NAN
+var throttle_rate_down: float = NAN
 var brake: float = 0.0
 ## Independent brake inputs in [0, 1] (S / `brake` applies both).
 var front_brake: float = 0.0
@@ -174,6 +179,16 @@ func set_inputs(p_throttle: float, p_brake: float, p_steering: float, p_clutch: 
 	return true
 
 
+## Reports the throttle target of the input layer (which owns the ramp). False (nothing changed) when invalid.
+func set_throttle_request(target: float, rate_up: float, rate_down: float) -> bool:
+	if not (is_finite(target) and target >= 0.0 and target <= 1.0 and rate_up > 0.0 and rate_down > 0.0):
+		return false
+	throttle_request = target
+	throttle_rate_up = rate_up
+	throttle_rate_down = rate_down
+	return true
+
+
 ## Gear commands (no-ops returning false without a drivetrain or outside the gear range). shift_up / shift_down take shift_time; set_gear is immediate.
 func shift_up() -> bool:
 	return drivetrain != null and drivetrain.shift_up()
@@ -219,6 +234,7 @@ func validate() -> PackedStringArray:
 ## Zero inputs (the neutral command).
 func release_inputs() -> void:
 	throttle = 0.0
+	throttle_request = NAN
 	brake = 0.0
 	front_brake = 0.0
 	rear_brake = 0.0

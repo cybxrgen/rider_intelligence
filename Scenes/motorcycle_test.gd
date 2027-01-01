@@ -158,12 +158,19 @@ var scene_layer = SceneLayer.new()
 var scene_editor = SceneEditor.new()
 ## Drive settings (F5 panel): [key, label, min, max, step, unit]. Angles in degrees, rates in deg/s. All are properties of the controls spec.
 const DRIVE_SLIDERS: Array = [
-	["max_lean", "Lean asked for at full steering", 5.0, 45.0, 1.0, "deg"],
-	["lean_rate", "How fast the asked lean changes", 5.0, 360.0, 5.0, "deg/s"],
-	["front_brake_torque", "Front brake max torque", 0.0, 600.0, 10.0, "N m"],
-	["rear_brake_torque", "Rear brake max torque", 0.0, 400.0, 10.0, "N m"],
-	["front_brake_ramp", "Front brake apply time", 0.0, 1.5, 0.05, "s"],
-	["rear_brake_ramp", "Rear brake apply time", 0.0, 1.5, 0.05, "s"],
+	["max_lean", "Lean requested at full steering", 5.0, 45.0, 1.0, "deg"],
+	["lean_rate", "Lean target application rate", 5.0, 360.0, 5.0, "deg/s"],
+	["front_brake_torque", "Front brake torque limit at full lever", 0.0, 600.0, 10.0, "N·m"],
+	["front_brake_ramp", "Front brake lever application time", 0.0, 1.5, 0.05, "s"],
+	["rear_brake_torque", "Rear brake torque limit at full lever", 0.0, 400.0, 10.0, "N·m"],
+	["rear_brake_ramp", "Rear brake lever application time", 0.0, 1.5, 0.05, "s"],
+]
+## F5 subsections of the drive settings: [title, slider keys, explanation].
+const DRIVE_SECTIONS: Array = [
+	["Steering", ["max_lean", "lean_rate"], ""],
+	["Braking — Front", ["front_brake_torque", "front_brake_ramp"], ""],
+	["Braking — Rear", ["rear_brake_torque", "rear_brake_ramp"],
+		"Torque limit: the most the axle brake can apply at 100 % lever. It is not a braking force or a deceleration; those depend on the wheel, tyre and grip.\nApplication time: how long the lever takes from 0 to 100 %. The same rate also governs release. 0 = instant."],
 ]
 ## Rider pose settings: [property of RiderSteeringPose, label, min, max, step, unit, UI units per property unit]. A heading is [title].
 const RIDER_SLIDERS: Array = [
@@ -435,6 +442,7 @@ func _apply_keyboard() -> void:
 	var release_rate: float = CLUTCH_RATE_FEATHER if Input.is_key_pressed(KEY_CTRL) else CLUTCH_RATE_DUMP
 	_clutch_lever = ramp_toward(_clutch_lever, clutch_target_from_keys(is_down), CLUTCH_RATE_PULL, release_rate, dt)
 	var brakes: Vector2 = brake_keys(is_down)
+	assembly.controls.set_throttle_request(inputs.x, THROTTLE_RATE_UP, THROTTLE_RATE_DOWN)
 	assembly.controls.set_inputs(_throttle_lever, inputs.y, inputs.z, _clutch_lever, brakes.x, brakes.y)
 
 
@@ -764,11 +772,25 @@ func _add_button(box: VBoxContainer, text: String, on_pressed: Callable) -> void
 
 
 func _build_drive_section(box: VBoxContainer) -> void:
-	_add_heading(box, "Steering input and brakes")
 	_drive_values = _drive_defaults()
-	for item in DRIVE_SLIDERS:
-		_add_slider(box, item, _drive_values[item[0]], _on_drive_changed, _drive_sliders, _drive_labels)
+	for section in DRIVE_SECTIONS:
+		_add_heading(box, section[0])
+		for item in DRIVE_SLIDERS:
+			if item[0] in section[1]:
+				_add_slider(box, item, _drive_values[item[0]], _on_drive_changed, _drive_sliders, _drive_labels)
+				_wrap_label(_drive_labels[item[0]])
+		if section[2] != "":
+			var note: Label = Label.new()
+			note.text = section[2]
+			_wrap_label(note)
+			box.add_child(note)
 	_add_button(box, "Reset steering and brakes", _on_drive_reset)
+
+
+func _wrap_label(label: Label) -> void:
+	label.clip_text = false
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(300.0, 0.0)
 
 
 func _drive_defaults() -> Dictionary:

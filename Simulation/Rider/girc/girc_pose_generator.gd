@@ -49,8 +49,19 @@ const OMEGA: float = 9.0
 const RATE: Array = [0.25, 0.25, 3.0, 3.0, 1.0, 1.5, 2.0]
 const ACCEL: Array = [1.5, 1.5, 20.0, 20.0, 5.0, 8.0, 10.0]
 ## A released / regained limb blends between neutral and IK over this long (s).
+## Trajectory of the longitudinal parameters (Z, BRACE, LEG) while `longitudinal_response` is set (longitudinal modes).
+## With OMEGA 9 the target took 0.43 s to reach 90 %, three times a default brake application.
+const LONG_OMEGA: float = 18.0
+const LONG_RATE: Array = [0.4, 6.0, 6.0]
+const LONG_ACCEL: Array = [5.0, 60.0, 60.0]
+var longitudinal_response: bool = false
+var long_omega: float = LONG_OMEGA
+var long_rate: Array = LONG_RATE.duplicate()
+var long_accel: Array = LONG_ACCEL.duplicate()
 const LIMB_BLEND_TIME: float = 0.5
 
+const ARM_JOINTS: Array = ["shoulder_r", "elbow_r", "wrist_r", "shoulder_l", "elbow_l", "wrist_l"]
+var _last_pose: Array = []
 var goal: PackedFloat64Array = PackedFloat64Array()
 var value: PackedFloat64Array = PackedFloat64Array()
 var rate: PackedFloat64Array = PackedFloat64Array()
@@ -134,8 +145,12 @@ func com_gains() -> Dictionary:
 func compute(state, tasks, now: float, intent: Dictionary, dt: float) -> void:
 	_set_goals(state, tasks, now, intent)
 	for k in COUNT:
-		var accel: float = clampf(OMEGA * OMEGA * (goal[k] - value[k]) - 2.0 * OMEGA * rate[k], -ACCEL[k], ACCEL[k])
-		rate[k] = clampf(rate[k] + accel * dt, -RATE[k], RATE[k])
+		var fast: int = k - P.Z if longitudinal_response and k >= P.Z and k <= P.LEG else -1
+		var omega: float = long_omega if fast >= 0 else OMEGA
+		var accel_limit: float = long_accel[fast] if fast >= 0 else ACCEL[k]
+		var rate_limit: float = long_rate[fast] if fast >= 0 else RATE[k]
+		var accel: float = clampf(omega * omega * (goal[k] - value[k]) - 2.0 * omega * rate[k], -accel_limit, accel_limit)
+		rate[k] = clampf(rate[k] + accel * dt, -rate_limit, rate_limit)
 		value[k] += rate[k] * dt
 	if state != null:
 		if state.is_valid("steering_angle"):
@@ -161,7 +176,26 @@ func compute(state, tasks, now: float, intent: Dictionary, dt: float) -> void:
 			angle = TAU - angle
 		if angle > HEAD_MAX:
 			head_level = Quaternion.IDENTITY.slerp(head_level, HEAD_MAX / angle)
+	_last_pose = [pelvis_dx, pelvis_dz, roll, pitch, value, head_level]
 	planned_com_shift = _pose(pelvis_dx, pelvis_dz, roll, pitch, value, head_level) - _neutral_com
+
+
+## Geometry query for the steering-effort arm mapping: the arm joint targets of the LAST composed posture with the
+## grips rotated by `bar_offset` (rad, + left) about the steering axis from where they are. Changes nothing here.
+func arm_solution(bar_offset: float) -> Dictionary:
+	if _last_pose.is_empty():
+		return {}
+	var keep = target
+	var steering: float = _steering
+	target = keep.get_script().new()
+	_steering = steering + bar_offset
+	_pose(_last_pose[0], _last_pose[1], _last_pose[2], _last_pose[3], _last_pose[4], _last_pose[5])
+	var out: Dictionary = {}
+	for name in ARM_JOINTS:
+		out[name] = target.joints[name]
+	target = keep
+	_steering = steering
+	return out
 
 
 func _set_goals(state, tasks, now: float, intent: Dictionary) -> void:
@@ -192,10 +226,12 @@ func _set_goals(state, tasks, now: float, intent: Dictionary) -> void:
 			lateral_authority = smoothstep(LAT_SPEED_0, LAT_SPEED_1, speed) \
 				* smoothstep(0.5, 0.9, float(tasks.balance.confidence)) * (1.0 - smoothstep(0.6, 0.8, absf(state.roll)))
 		goal[P.X] = clampf(com.x, -LAT_MAX, LAT_MAX) * lateral_authority
+	# The longitudinal composition gates its own contributions (braking by speed, drive by drivetrain capability).
+	var gate: float = 1.0 if tasks.balance.get("longitudinal_gated", false) else rolling
 	if is_finite(com.z):
-		goal[P.Z] = clampf(com.z, -Z_MAX, Z_MAX) * rolling
-	goal[P.BRACE] = _unit(tasks.bracing.get("trunk_demand", NAN)) * rolling
-	goal[P.LEG] = _unit(tasks.bracing.get("leg_support_demand", NAN)) * rolling
+		goal[P.Z] = clampf(com.z, -Z_MAX, Z_MAX) * gate
+	goal[P.BRACE] = _unit(tasks.bracing.get("trunk_demand", NAN)) * gate
+	goal[P.LEG] = _unit(tasks.bracing.get("leg_support_demand", NAN)) * gate
 	goal[P.TUCK] = _unit(tasks.posture.get("tuck", NAN))
 	goal[P.CROUCH] = _unit(tasks.posture.get("crouch", NAN)) * rolling
 	var steer = intent.get("steering", null)

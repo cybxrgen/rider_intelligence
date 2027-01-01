@@ -71,6 +71,12 @@ Capabilities above were checked against the source tree (module files and symbol
 
 ## Latest verification results
 
+**GIRC longitudinal posture timing (experimental, stacked on PR #21):** Godot 4.7 headless, one file per process: 878 passed, 36 failed (names equal to `19fa2d3`); `test_tire_patch_sampler.gd` does not load. Timing measured headless; not ridden manually (`HANDOFF.md`).
+
+**GIRC longitudinal intent and anticipation (experimental, off by default; stacked on PR #20):** Godot 4.7 headless, one file per process: 875 passed, 36 failed (names equal to `04cb665`); `test_tire_patch_sampler.gd` does not load. Not ridden manually; physical COM follows only part of the planned shift (`HANDOFF.md`).
+
+**GIRC steering effort (experimental, off by default):** Godot 4.7 headless, one file per process: 867 passed, 36 failed (names equal to `b2946fb`); `test_tire_patch_sampler.gd` does not load. Physical arm steering rides upright in scripted runs from 5 to 35 m/s; not ridden manually; limits in `HANDOFF.md`.
+
 **Rider intelligence Stage 3B-b.1:** Godot 4.7.2 headless (Linux), one test file per process: 804 passed, 35 failed; `test_tire_patch_sampler.gd` does not parse.
 
 **Rider intelligence Stage 3B-b:** Godot 4.7.2 headless, one test file per process: 801 passed, 35 failed (the same 35 as at Stage 3B-a, including `test_i`); `test_tire_patch_sampler.gd` does not parse.

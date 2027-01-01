@@ -693,3 +693,64 @@ each wheel; RECOVER returns to zero over `recover`. The keys are joined by a mon
 A negative `lead` delays the schedule: full elevation arrives 0.08 s **after** the front wheel. The candidates are a gentle early lift and forward shift, not a deep absorption stroke.
 A closed-loop task (Stage 3B-c, not implemented) would still need the gate and fallbacks: act only on a KNOWN, fresh, three-times-agreeing encounter within 1.0 s of lead; blend out on UNKNOWN
 or a withdrawn path before UNWEIGHT; commit from about 0.1 s before contact.
+
+## GIRC steering effort
+
+Intent -> desired lean -> steering-axis effort (N m) -> arm-IK bar offset -> one composition in `RiderPoseSource._publish` ->
+`RiderPoseController` -> actuators -> grips -> steering. Nothing writes motorcycle state or applies steering torque.
+DISABLED is the default; SHADOW computes only; LIVE acts only with pose `GIRC_LIVE`.
+
+**Transfer (held motorcycle, `Tests/girc_steering/gate_a.gd`).** The arms are solved for grips rotated by an offset about the steering axis.
+The measured moment includes grip force moments AND the wrist-lock couple. Both hands: about 395 N m/rad, linear and mirrored to +-0.25 rad
+(+-96 N m), no saturation. One hand: about 172 N m/rad on a bias of roughly 12 N m. The mapper uses `offset = effort / gain`, |offset| <= 0.15.
+
+**Controller.** `delta_d = atan(L g tan(phi_d)/v^2) - k(v)(Kp(phi_d - phi) - Kd phi_rate) + trim`, `tau = Kb(delta_d - delta) - Db delta_rate`,
+`k = (14/v)^2` clamped to 0.4..2, trim bounded to 0.02 rad (without it, about -0.07 rad steady lean at 25 m/s). Roll, delta, tau: + left.
+To lean left the bar first goes right. Authority fades in from 2.5 to 3.5 m/s; output is zero on stale or invalid state or lost wheel contact.
+Inputs are simulator truth. Limits and open points: `HANDOFF.md`.
+
+## Longitudinal intent and anticipation
+
+**Control paths.** Throttle: key target -> ramp in `motorcycle_test.gd` (2.5 / s up, 8 / s down) -> `MotorcycleControls.throttle`.
+The target is now also reported with `set_throttle_request` (diagnostic / rider input only). Brakes: shared and per-wheel requests ->
+target = max -> one ramp per lever in `MotorcycleControls` (1 / time, both directions, 0 = instant) -> axle friction torque bound
+lever x maximum -> measured motor impulse (previous step). Motion comes from the state estimator, never from a request.
+
+**Flow.** `rider_control_intent` (timestamped, same step as the state) -> `rider_longitudinal_anticipator` (lever / throttle
+LEAD = 0.3 s ahead on their own ramps -> expected acceleration -> demand on the planner's scale) -> a COPY of the planner tasks taking
+max(measured, anticipated), lateral objective and steering cue removed -> the existing generator and single publisher.
+The forecast fades 0.25-0.75 s after the controls settle, so measurement alone holds the posture; none below about 0.5 m/s.
+Nothing here reads slip or changes a command.
+
+**Brake mapping (measured, `brake_char.gd`, 270 kg).** Deceleration follows `(T_f/0.31 + T_r/0.32)/m` within a few percent
+(full lever, N m -> m/s^2: front 100 -> 1.30, 300 -> 3.58, 600 -> 6.76; rear 100 -> 1.26, 400 -> 4.09; 200+100 -> 3.56;
+400+200 -> 7.13; 600+400 -> 8.42). Forecast caps: rear 4.1 - 0.3 x front, total 8.4. Maximum torque sets the size of the
+forecast, application time its progression; neither is read as measured deceleration.
+
+**Drive mapping (`drive_char.gd`).** Torque curve x ratio x efficiency / radius / (mass + engine inertia x ratio^2 / radius^2);
+measured / forecast 0.88-0.93 over gears 1-6 and 25-100 % throttle.
+
+## Longitudinal timing
+
+Order in one step: inputs set -> force providers (suspensions, then controls: levers ramp) -> rider controller (state from the last
+completed step, intent, forecast, planner, trajectory, targets, actuator torques) -> solver. A request is therefore seen on its own step;
+measured acceleration, brake torque and body positions describe the previous step.
+
+**Forecast (replaces the LEAD description above).** `D = demand(acceleration of the requested levers)`,
+`s = acceleration the levers give 0.35 s from now / that`, `anticipated = D (0.4 + 0.6 s)`. Drive: the same with the torque curve;
+`s` is limited by the biting clutch, `D` is not. Then `max(measured, anticipated)`; braking gated by speed, drive by capability.
+
+**Trajectory (longitudinal modes only).** OMEGA 9 -> 18; Z rate 0.25 -> 0.4 m/s, accel 1.5 -> 5; BRACE / LEG rate 6, accel 60.
+Full braking, target COM 90 % / real COM effect 90 % (s): OMEGA 9: 0.43 / 0.61; 12: 0.34 / 0.33; 18: 0.24 / 0.28; 24: 0.19 / 0.26.
+
+**Before -> after, time to half way (s), default torques** (`latency.gd`; body = COM minus a neutral-posture run):
+
+| apply time | brake torque | target pose | body |
+|---|---|---|---|
+| 0 | 0.008 | 0.21 -> 0.13 | 0.23 -> 0.19 |
+| 0.15 | 0.08 | 0.21 -> 0.13 | 0.27 -> 0.21 |
+| 0.4 | 0.21 | 0.22 -> 0.13 | 0.30 -> 0.18 |
+| 0.8 | 0.40 | 0.39 -> 0.15 | 0.62 -> 0.21 |
+| 1.5 | 0.75 | 0.80 -> 0.21 | 1.12 -> 0.20 |
+
+"Half way" is of each run's own value 1.5 s after the request.
