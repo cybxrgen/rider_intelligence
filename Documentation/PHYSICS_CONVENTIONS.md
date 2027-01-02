@@ -290,6 +290,17 @@ GIRC objectives: desired COM displacement is in chassis axes (+x right, +z rearw
 The viewer's COM dot is this chassis-frame offset seen from above (screen up = forward). It rolls with the motorcycle, so
 "left" means toward the motorcycle's left, not a world position. Trend lead: `a_eff = a_lat + clamp(0.05 s * da_lat/dt, -1, 1)`.
 
+## Lateral observables (Stage 4A)
+- Seat frame: centre of the chassis box TOP face, chassis axes (+x right, +y up, +z rear). `pelvis_d*` = from the built pose.
+- Seat-relative velocity: `R^T (v_p - v_c - omega_c x (p - x_c))`.
+- Roll: + left. Horizon roll = elevation of the body's built rightward axis (`atan2(y, |xz|)`); chassis-relative roll =
+  `atan2(y, x)` of that axis in chassis axes. No Euler subtraction; NAN when the axis is degenerate.
+- `margin_left/right` = pelvis COM to the face edge, negative beyond. A sphere is "over face" when its centre is.
+- Support: `PELVIS_LOADED` (pelvis normal impulse > 0), `OTHER_BODY_ON_SEAT`, `PROXIMITY_ONLY` (pair active, no load),
+  `NO_SEAT_CONTACT`, `UNKNOWN` (nothing solved yet). Forces = last step's impulses / dt, on the rider.
+- `com_dx_<group>` are the groups' shares of the rider COM shift and add up to `com_dx`.
+- Unavailable = NAN (booleans/strings absent or empty), never zero.
+
 ## Time
 - Fixed timestep default 1/120 s, independent of render rate. Accumulator with frame-time clamp and step cap to avoid a spiral of death.
 - Rendering interpolates between the previous and the published state: `alpha = accumulator / dt`.
