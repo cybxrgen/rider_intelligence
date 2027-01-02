@@ -54,6 +54,9 @@ const SceneEditor = preload("res://Scenes/scene_editor.gd")
 const RiderBuilder = preload("res://Simulation/Rider/rider_builder.gd")
 const RiderSpec = preload("res://Simulation/Rider/rider_spec.gd")
 const RiderMeshVisual = preload("res://Simulation/Presentation/rider_mesh_visual.gd")
+const EngineAudio = preload("res://Simulation/Presentation/Audio/motorcycle_engine_audio.gd")
+## [-] / [=] step of the engine audio gain.
+const AUDIO_GAIN_STEP: float = 0.1
 ## [U] rider presentation: model only, primitives only, both overlaid, both side by side.
 const RIDER_VIEWS: Array = ["model", "primitives", "overlay", "side by side"]
 const MODEL_DIR: String = "res://Assets/Models/YamahaR1/"
@@ -116,6 +119,8 @@ var pose_skeleton: TargetPoseSkeleton = TargetPoseSkeleton.new()
 var _pose_skeleton_wanted: bool = false
 var patch_view: TirePatchDebug = TirePatchDebug.new()
 var paused: bool = false
+## Procedural engine sound (presentation only; [X] on / off, [-] / [=] gain). Survives R.
+var engine_audio: EngineAudio = EngineAudio.new()
 ## Throttle and clutch levers as the rider's hand moves them (the keyboard only gives targets): see ramp_toward().
 var _throttle_lever: float = 0.0
 var _clutch_lever: float = 0.0
@@ -235,6 +240,7 @@ func _ready() -> void:
 	add_child(actuator_view)
 	add_child(_camera)
 	add_child(grid_floor)
+	add_child(engine_audio)
 	var light: DirectionalLight3D = DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(light)
@@ -249,7 +255,7 @@ func _ready() -> void:
 	_label.position = Vector2(12, 8)
 	layer.add_child(_label)
 	_hint.position = Vector2(12, 8)
-	_hint.text = "[1] left elbow muscle  [2] right elbow muscle  [M] actuator view  [U] rider model / primitives / overlay / side by side  [F3] debug info  [F4] wheel calibration  [F5] customize  [F2] scene editor"
+	_hint.text = "[1] left elbow muscle  [2] right elbow muscle  [M] actuator view  [U] rider model / primitives / overlay / side by side  [F3] debug info  [F4] wheel calibration  [F5] customize  [F2] scene editor  [X] engine sound  [-/=] engine volume"
 	layer.add_child(_hint)
 	_build_calibration_panel(layer)
 	_build_customization_panel(layer)
@@ -267,6 +273,7 @@ func _ready() -> void:
 
 func _build_scenario() -> void:
 	renderer.clear()
+	engine_audio.reset()
 	_throttle_lever = 0.0
 	_clutch_lever = 0.0
 	for marker in _markers:
@@ -402,6 +409,7 @@ func _process(delta: float) -> void:
 	if not paused:
 		_apply_keyboard()
 		world.advance(delta)
+	engine_audio.update(assembly.controls.drivetrain if assembly.controls != null else null, paused)
 	var alpha: float = world.interpolation_alpha() if not paused else 1.0
 	renderer.render(alpha)
 	if rider_mesh != null:
@@ -616,6 +624,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_K:
 				if rider != null and rider.controller != null:
 					rider.controller.set_enabled(not rider.controller.enabled)
+			KEY_X:
+				engine_audio.enabled = not engine_audio.enabled
+			KEY_MINUS:
+				engine_audio.set_gain(engine_audio.gain - AUDIO_GAIN_STEP)
+			KEY_EQUAL:
+				engine_audio.set_gain(engine_audio.gain + AUDIO_GAIN_STEP)
 			KEY_F3:
 				debug_visible = not debug_visible
 				_apply_debug_visibility()

@@ -5,8 +5,8 @@ const Drivetrain = preload("res://Simulation/Motorcycle/motorcycle_drivetrain.gd
 const ClutchConstraint = preload("res://Simulation/Motorcycle/drivetrain_clutch_constraint.gd")
 
 ## Basic direct controls of the motorcycle (M2.5.2): normalized throttle, brake and steering inputs turned into physics every FIXED
-## step. A direct input-to-physics interface, NOT a powertrain, engine, brake system or rider (the only controller is the lean PID of the
-## steering below, which also holds the machine upright at zero input). It is a generic SimForceProvider: the world calls apply_forces() once per fixed step (never once per render frame), it only
+## step. A direct input-to-physics interface, NOT a brake system or rider; the throttle and clutch inputs feed the simplified powertrain below
+## (the only controller here is the optional lean PID of the steering). It is a generic SimForceProvider: the world calls apply_forces() once per fixed step (never once per render frame), it only
 ## uses the bodies' torque API, it never writes poses or velocities, and the physics code never
 ## reads the keyboard (the scene translates keys into set_inputs()).
 ##
