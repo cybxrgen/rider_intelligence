@@ -7,6 +7,7 @@ extends RefCounted
 
 const Generator = preload("res://Simulation/Rider/girc/girc_pose_generator.gd")
 const Observer = preload("res://Simulation/Rider/girc/girc_shadow_observer.gd")
+const LateralObserver = preload("res://Simulation/Rider/girc/rider_lateral_observer.gd")
 const LegacyObserver = preload("res://Simulation/Rider/rider_state_observer.gd")
 const LegacyPlanner = preload("res://Simulation/Rider/rider_task_planner.gd")
 const Scheduler = preload("res://Simulation/Rider/rider_actuator_scheduler.gd")
@@ -54,6 +55,8 @@ var _rider = null
 ## When true, every step appends one row (targets of the owning mode, GIRC targets, actual joints, actuator response).
 var recording: bool = false
 var rows: Array = []
+## Stage 4A: read-only lateral observables, added to each recorded row with the prefix "lat_".
+var lateral = null
 
 
 ## Call right after RiderBuilder.build(). Returns null when the rider has no legacy steering pose.
@@ -64,6 +67,7 @@ static func install(rider):
 	source._rider = rider
 	source.legacy = rider.steering_pose
 	source.generator.setup(rider)
+	source.lateral = LateralObserver.new(rider)  # captures the built pose as the seated reference
 	rider.controller.target_generator = source.update
 	return source
 
@@ -319,6 +323,10 @@ func _record(controller) -> void:
 		row[joint_name + "_error"] = actuator.error_magnitude
 		row[joint_name + "_torque"] = actuator.output_magnitude()
 		row[joint_name + "_saturated"] = actuator.saturated
+	if lateral != null:
+		var observed: Dictionary = lateral.sample(bike, _rider, self)
+		for key in observed:
+			row["lat_" + key] = observed[key]
 	rows.append(row)
 
 

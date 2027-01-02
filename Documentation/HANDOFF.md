@@ -1,5 +1,11 @@
 # Handoff
 
+## Current: GIRC Stage 4A (observation only)
+Branch `girc-stage4a-lateral-observability` from `main` `aa0bbcd`. One local commit, not pushed.
+Findings: `PROJECT_STATE.md`, "GIRC Stage 4A". Suite 884 passed, 36 failed (identical to base). All runs scripted/headless;
+one software-rendered screenshot of the panel. The user has since reproduced it; see "Stage 4A follow-up" in `PROJECT_STATE.md`. Two open defects: F5 lean limits and R reset (same section).
+Next: user review and manual recording; then decide Stage 4B. Text below is the earlier handoff and is historical.
+
 ## 1. Assignment
 Diagnose and correct longitudinal posture timing latency (intent -> anticipation -> task -> trajectory -> joints -> body).
 

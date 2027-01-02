@@ -7,6 +7,7 @@ extends "res://Scenes/motorcycle_test.gd"
 ## F8 cycles the steering-effort mode DISABLED (default) -> SHADOW -> LIVE (LIVE acts only with pose GIRC_LIVE).
 ## F6 starts / stops recording pose targets and actuator response (CSV in user://girc_sessions).
 
+const SeatView = preload("res://Simulation/Debug/rider_seat_view.gd")
 const GircTap = preload("res://Simulation/Debug/girc_tap.gd")
 const GircView = preload("res://Simulation/Debug/girc_view.gd")
 const EnvironmentAdapter = preload("res://Simulation/Scene/scene_layer_environment_adapter.gd")
@@ -21,6 +22,8 @@ var _com_rest_z: float = 0.0
 var girc_enabled: bool = true
 var girc_tap = null
 var girc_view: GircView = null
+## Stage 4A seat / pelvis panel (key I). Read only.
+var seat_view: SeatView = SeatView.new()
 ## Null without GIRC or without a rider. The chosen mode survives a scenario reset.
 var pose_source = null
 var pose_mode: int = 0
@@ -33,6 +36,7 @@ func _ready() -> void:
 		if arg.begins_with("--girc-mode="):
 			pose_mode = maxi(PoseSource.MODE_NAMES.find("GIRC_" + arg.substr(12).to_upper()), 0)
 	super._ready()
+	add_child(seat_view)
 	_load_bump()
 	paused = true
 	_distance = 6.0
@@ -47,7 +51,7 @@ func _ready() -> void:
 	layer.add_child(_pose_label)
 	_pose_label.position = Vector2(12, 70)
 	_pose_label.add_theme_font_size_override("font_size", 13)
-	_hint.text = "[F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[F7] pose mode  [F6] record pose  [O] target skeleton  [R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)"
+	_hint.text = "[I] seat / pelvis panel  [F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[F7] pose mode  [F6] record pose  [O] target skeleton  [R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)"
 
 
 func _build_scenario() -> void:
@@ -64,6 +68,10 @@ func _build_scenario() -> void:
 		girc_tap.observer = pose_source.observer
 	girc_tap.observer.attach_environment(EnvironmentAdapter.new(assembly, scene_layer))
 	world.add_force_provider(girc_tap)  # applies no force
+	seat_view.tap = null
+	if rider != null:
+		seat_view.tap = SeatView.Tap.new(assembly, rider, pose_source)
+		world.add_force_provider(seat_view.tap)  # applies no force
 
 
 ## Two wedges back to back: one stationary bump, rising toe at BUMP_Z.
@@ -93,6 +101,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_F11:
 			pose_source.set_longitudinal((pose_source.longitudinal + 1) % PoseSource.LONGITUDINAL_NAMES.size())
+			return
+		if event.keycode == KEY_I and seat_view != null:
+			seat_view.visible = not seat_view.visible
 			return
 		if event.keycode == KEY_F6:
 			if pose_source.recording:

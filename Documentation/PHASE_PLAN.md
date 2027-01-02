@@ -1,5 +1,7 @@
 # Phase Plan
 
+**Stage 4A (lateral observability) delivered, awaiting review. Stage 4B (lateral task objectives) is not started or authorised.**
+
 **Authoritative for:** the one current development phase, the one current milestone, the remaining work in this phase, and the next-phase objective.
 **Belongs elsewhere:** what exists today and verified results → `PROJECT_STATE.md`; the last assignment's report → `HANDOFF.md`;
 design → `ARCHITECTURE.md`. Completed phases and past milestones live only in Git history; do not archive them here.

@@ -229,6 +229,34 @@ Environment of the earlier runs below: Godot 4.7.stable.official.5b4e0cb0f, linu
 - Under braking the live rider shows no net rearward COM shift compared with coasting.
 - Acceleration run: elbows saturate on 34 steps (legacy 10); releasing a grip: 55 saturated steps on the held motorcycle. Cause not investigated.
 - Longitudinal and bracing amplitudes and all gates are design values.
+### GIRC Stage 4A (lateral observability and seat retention; observation only)
+Scripted and headless; NOT manually validated. Data: `Tests/girc_lateral/`. VERIFIED: suite 884 passed, 36 failed, the same 36 as `aa0bbcd`; recording on/off is bit-identical (LEGACY and LIVE). Observer cost 0.16 ms median, 0.21 p99 per sample, only while recording or with the panel scene.
+
+Measured:
+- No seat body exists: the pelvis rests on the top face of the chassis collision box (0.36 x 1.37 m, mu 0.5). Only pelvis, torso and head collide with it.
+- Neutral riding: pelvis within 0.6 cm, rider COM within 0.3 cm of the built pose.
+- LEGACY, 15 m/s, default lean (20 deg): pelvis 7 to 8 cm to the INSIDE, on the seat, torso 13 deg further in than the bike, rider COM 8 to 9 cm inside (pelvis is about a tenth of it); lift stays up for the whole turn.
+- LEGACY, 4 to 8 m/s, default lean: pelvis 4.5 to 8.6 cm to the OUTSIDE (intentional counterbalance). 4 m/s falls into the turn at 6.5 s.
+- LEGACY, high lean command: 35 deg and above ran away to 70 deg roll about 1 s after turn entry at 10 to 30 m/s (360 and 90 deg/s). At 30/33 deg and 15/22 m/s also. At 45 deg: lift starts 0.07 s after the command, seat load is 0 by 0.27 s, pelvis moves inside at up to 1 m/s relative to the seat, contact lost about a third of the window, one sphere beyond the edge at 0.67 s; pelvis COM stayed over the face (16.5 cm, edge 18).
+- Attribution (test configuration only): without the sideways pelvis shift the 30 deg and higher runs still fall at about the same time. At 25 deg, 22 m/s: as built falls at 4.5 s, no shift at 6.6 s, lift off survives. At 4 to 6 m/s removing the shift makes falls EARLIER. So: not necessary for the high-lean runaway; a marginal contributor at 25 deg; protective at low speed. The runaway's primary cause is NOT identified.
+- GIRC_LIVE (steering effort LIVE, different control path): pelvis within 1 cm, no falls; [CORRECTED below: the limits are copied only when live steering is selected]. With REACTIVE longitudinal, brake in turn: within 1 cm.
+- Braking in a legacy turn: pelvis offset unchanged; lift is suppressed by bracing for part of it.
+- Left and right mirror within about 0.2 cm at 15 m/s (small +x bias); 4 m/s at 45 deg is asymmetric (8.8 vs 4.9 cm).
+- (Superseded by the user recordings below.) In scripted runs the reported state was NOT reproduced: surviving runs recover within about 1 cm. Large persistent offsets occurred only before a fall, or with lift disabled (55 cm).
+- Seat friction: pelvis at the Coulomb limit during entry, zero once unloaded. No evidence that friction holds a displaced pelvis.
+
+Legacy lift-shift-sit (reference only): inputs are steering COMMAND, target pelvis x, miss, speed, bracing, feet attached. Starts when miss > 3.5 cm or the target/command moves; needs rolling speed, bracing < 0.3, both feet, not airborne; rises 0.3 s, lifts 3.5 cm, stiffens hips and knees; sits after miss < 2 cm for 0.25 s. It does not measure seat support.
+
+Reliable for 4B: seat-relative pelvis position and velocity, edge margins, torso and bike roll, rider COM and its group parts, contact normal/friction of the last step, foot and hand constraint states. Use with care: accelerations (single-step differences), friction "state". Not available: knee/tank or thigh contact, a shaped saddle, contact patch beyond two spheres.
+
+### Stage 4A follow-up: user recordings (GIRC_LIVE, PREDICTIVE, steering LIVE, 45 deg, 360 deg/s)
+Two F6 recordings made by the user (manual riding; not committed).
+- Reported state CONFIRMED. Recording 1: pelvis +1 to -14 cm in about 0.2 s at t = 3.1 s, then rests near -16 cm while the ride continues; seat normal 770 N to 0, friction at the limit while sliding. At the same time: throttle to 0 (pitch +3.5 to -5.5 deg), intent reversals, steering effort at its 60 Nm limit with arms swinging. Recording 2: pelvis rests about 8 cm inside for 0.85 s (friction use 0.42, about -8 N).
+- Why it stays: no controller has a seat-relative pelvis objective (planned lateral COM under 7 mm); friction is inside its cone; in recording 1 the offset shows up as left elbow/wrist and ankle tracking error.
+- Trigger (scripted, `girc_lateral_trigger.gd`, `trigger_live*.csv`): a quick left-right steering flick alone moves the pelvis 9 to 10 cm (gear 3, 8 to 14 m/s), 4 to 5 cm remaining after 2 s at 10 and 14. Throttle lift-off alone, pitch 7.6 deg in gear 1: seat load 414 to 275 N, no lateral movement; together with the flick 4 to 8 cm. Longitudinal mode OFF gives the same. Full unload (0 N) was not reproduced.
+- CORRECTION: lean limits DO act in GIRC_LIVE. `set_steering_mode` copies `max_lean_angle` and `lean_rate_limit` once; later F5 changes do not reach the effort controller until steering is reselected. The earlier identical default/max results were a tool ordering error.
+- Defect, not fixed: reset (R) rebuilds the pose source and restores only the pose mode; steering effort and longitudinal return to off.
+
 ## Known limitations and technical debt (project-wide)
 Measured values come from earlier agents' experiments and are REPORTED unless re-run.
 

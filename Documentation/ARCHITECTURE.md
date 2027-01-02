@@ -486,6 +486,11 @@ renders snapshots only. The observer now owns the encounter estimator (10 Hz, al
 Vertical-load forecast validity is separate (`RiderPredictionPolicy.vertical_hazard`): one accepted observation in the window,
 or an attached UNKNOWN/stale environment, refuses it; readiness still needs three observations.
 
+### Lateral observability (Stage 4A)
+`girc/rider_lateral_observer.gd` reads bodies, constraints and last-step contact impulses; writes nothing. `RiderPoseSource`
+adds its record (`lat_` columns) to the F6 per-step rows in every mode. `Debug/rider_seat_view.gd` (key I in `girc_debug`)
+shows it through a force provider that applies no force. No controller consumes it.
+
 ### Interface map for later stages (inspected, not implemented)
 | Need | Existing path | Gap |
 |---|---|---|
