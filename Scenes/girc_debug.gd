@@ -51,7 +51,7 @@ func _ready() -> void:
 	layer.add_child(_pose_label)
 	_pose_label.position = Vector2(12, 70)
 	_pose_label.add_theme_font_size_override("font_size", 13)
-	_hint.text = "[I] seat / pelvis panel  [F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[F7] pose mode  [F6] record pose  [O] target skeleton  [R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)"
+	_hint.text = "[I] seat / pelvis panel  [F9] GIRC panel  [F10] freeze display  [Space] run/pause  [E/Q] gear  [W/S] throttle/brake  [A/D] steer\n[F7] pose mode  [F6] record pose  [O] target skeleton  [R] reset  [H] release grips and feet  [F2] scene editor (bump at 25 m ahead)  [X] engine sound  [-/=] engine volume"
 
 
 func _build_scenario() -> void:
